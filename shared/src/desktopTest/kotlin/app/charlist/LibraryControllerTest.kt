@@ -85,6 +85,92 @@ class LibraryControllerTest {
         }
     }
 
+    @Test fun libraryAndSystemFiltersSwitchWithoutOverwritingEachOther() = runBlocking {
+        Fixture(this).use { f ->
+            f.start(preset)
+            val c = f.controller
+            val character = c.current!!.id
+            val local = SearchSettings(notes = false)
+            val global = SearchSettings(descriptions = false, excludedSections = setOf("test/main"))
+            c.configureSearch(local)
+            c.changeSearchScope(true)
+            assertEquals(SearchSettings(), c.searchSettings)
+            c.configureSearch(global)
+            c.changeSearchScope(false)
+            assertEquals(local, c.searchSettings)
+            c.clearSelection().join()
+            assertEquals(global, c.searchSettings)
+            c.select(character).join()
+            assertEquals(global, c.searchSettings)
+            c.changeSearchScope(false)
+            assertEquals(local, c.searchSettings)
+            assertEquals(global, f.repository.librarySearchPreference())
+            assertEquals(local, f.repository.preference(preset))
+            assertNull(c.error)
+        }
+    }
+
+    @Test fun cancelledSearchCannotPublishAfterNewQueryEvenWhenItsWriteIsAlreadyRunning() = runBlocking {
+        Fixture(this).use { f ->
+            f.start(preset)
+            val c = f.controller
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            f.gate.beforeWrite = { entered.countDown(); check(release.await(10, TimeUnit.SECONDS)) }
+            try {
+                c.edit(c.current!!.copy(notes = "Старое совпадение", values = mapOf("text" to FieldValue(text = "Новое совпадение"))))
+                c.updateQuery("старое")
+                awaitCondition { entered.count == 0L }
+                c.updateQuery("новое")
+                assertTrue(c.searchResponse.results.isEmpty())
+            } finally { f.gate.beforeWrite = null; release.countDown() }
+            awaitCondition { !c.searching && c.searchResponse.results.isNotEmpty() }
+            assertEquals("text", c.searchResponse.results.single().document.address.fieldId)
+            c.closeSearch()
+            delay(300)
+            assertFalse(c.searching)
+            assertTrue(c.searchResponse.results.isEmpty())
+            assertNull(c.error)
+        }
+    }
+
+    @Test fun switchingCharacterDuringSearchUsesOnlyTheNewOwner() = runBlocking {
+        Fixture(this).use { f ->
+            f.start(preset)
+            val c = f.controller
+            val first = c.current!!.id
+            c.edit(c.current!!.copy(notes = "Совпадение первого"))
+            c.create(preset, "Второй").join()
+            val second = c.current!!.id
+            c.edit(c.current!!.copy(notes = "Совпадение второго"))
+            c.select(first).join()
+            c.updateQuery("совпадение")
+            c.select(second).join()
+            awaitCondition { !c.searching && c.searchResponse.results.isNotEmpty() }
+            assertEquals(setOf(second), c.searchResponse.results.map { it.document.address.characterId }.toSet())
+            assertNull(c.error)
+        }
+    }
+
+    @Test fun changingDescriptionRefreshesTheSameQueryAndHonorsItsFilter() = runBlocking {
+        Fixture(this).use { f ->
+            f.start(preset)
+            val c = f.controller
+            c.edit(c.current!!.copy(values = mapOf("text" to FieldValue(text = "Содержимое", description = "Описание альфа"))))
+            c.updateQuery("альфа")
+            awaitCondition { !c.searching && c.searchResponse.results.size == 1 }
+            assertEquals("Описание", c.searchResponse.results.single().matchedIn)
+            c.edit(c.current!!.copy(values = mapOf("text" to FieldValue(text = "Содержимое", description = "Описание бета"))))
+            awaitCondition { !c.searching && c.searchResponse.results.isEmpty() }
+            assertEquals("альфа", c.query)
+            c.updateQuery("бета")
+            awaitCondition { !c.searching && c.searchResponse.results.size == 1 }
+            c.configureSearch(c.searchSettings.copy(descriptions = false))
+            awaitCondition { !c.searching && c.searchResponse.results.isEmpty() }
+            assertNull(c.error)
+        }
+    }
+
     @Test fun commandsStayOrderedAndBusyUntilTheLastCommandFinishes() = runBlocking {
         Fixture(this).use { f ->
             f.start(preset)

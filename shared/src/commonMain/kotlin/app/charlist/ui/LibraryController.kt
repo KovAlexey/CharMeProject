@@ -60,6 +60,9 @@ class LibraryController(
     private var closed = false
     private var saveJob: Job? = null
     private var searchJob: Job? = null
+    private var searchGeneration = 0L
+    private var librarySearchSettings = SearchSettings()
+    private var presetSearchSettings = SearchSettings()
 
     private suspend fun <T> io(block: () -> T): T = mutex.withLock { withContext(Dispatchers.Default) { block() } }
     private fun operation(block: suspend () -> Unit): Job {
@@ -96,7 +99,12 @@ class LibraryController(
         drafts = (io { repository.drafts() }.associateBy { it.id } + pendingDrafts).values.toList()
         current = current?.let { old -> characters.find { it.id == old.id } }
         loadSheetSettings()
-        currentPreset()?.let { preset -> searchSettings = io { repository.preference(preset) } }
+        loadSearchSettings()
+    }
+    private suspend fun loadSearchSettings() {
+        librarySearchSettings = io { repository.librarySearchPreference() }
+        presetSearchSettings = currentPreset()?.let { preset -> io { repository.preference(preset) } } ?: SearchSettings()
+        searchSettings = if (wholeLibrary || current == null) librarySearchSettings else presetSearchSettings
     }
     private suspend fun loadSheetSettings() {
         val state = current
@@ -277,7 +285,7 @@ class LibraryController(
     fun select(id: String, address: ElementAddress? = null) = operation {
         current = io { repository.character(id) }
         val preset = currentPreset()!!
-        searchSettings = io { repository.preference(preset) }
+        loadSearchSettings()
         loadSheetSettings()
         var resolvedAddress = address
         revealedComponents = emptySet()
@@ -301,25 +309,32 @@ class LibraryController(
         highlightJob = scope.launch { delay(3000); if (navigationVersion == highlighted) jump = null }
         refreshSearch()
     }
-    fun clearSelection() = operation { current = null; sheetSettings = SheetPreferences(); wholeLibrary = true; jump = null; refreshSearch() }
+    fun clearSelection() = operation { current = null; sheetSettings = SheetPreferences(); wholeLibrary = true; loadSearchSettings(); jump = null; refreshSearch() }
     fun currentPreset(): PresetDefinition? = current?.let { state -> presets.find { it.id == state.presetId && it.version == state.presetVersion } }
     fun create(preset: PresetDefinition, name: String, initialValues: Map<String, FieldValue> = emptyMap()) = operation {
         current = io { repository.create(preset, name, initialValues) }
-        reload()
-        searchSettings = io { repository.preference(preset) }
         wholeLibrary = false
+        reload()
         jump = null
         refreshSearch()
     }
     fun duplicate(id: String) = operation { current = io { repository.copy(id) }; reload(); refreshSearch() }
     fun delete(id: String) = operation { io { repository.delete(id) }; pendingSheets.remove(id); if (current?.id == id) current = null; reload(); refreshSearch() }
     fun updateQuery(value: String) { query = value; refreshSearch() }
-    fun changeSearchScope(value: Boolean) { wholeLibrary = value; refreshSearch() }
+    fun changeSearchScope(value: Boolean) {
+        wholeLibrary = value
+        searchSettings = if (value || current == null) librarySearchSettings else presetSearchSettings
+        refreshSearch()
+    }
     fun configureSearch(value: SearchSettings) {
         searchSettings = value
-        val presetId = currentPreset()?.id
-        if (presetId != null && !closing && !closed) scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            try { commands.withLock { io { repository.setPreference(presetId, value) } } }
+        val library = wholeLibrary || current == null
+        val presetId = if (library) null else currentPreset()?.id
+        if (library) librarySearchSettings = value else presetSearchSettings = value
+        if (!closing && !closed) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try { commands.withLock { io {
+                if (library) repository.setLibrarySearchPreference(value) else presetId?.let { repository.setPreference(it, value) }
+            } } }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = "Не удалось сохранить настройки поиска: ${e.message}" }
         }
@@ -327,22 +342,36 @@ class LibraryController(
     }
     private fun refreshSearch() {
         searchJob?.cancel()
+        searchGeneration++
+        searchResponse = SearchResponse(emptyList(), 0)
         if (closing || closed) { searching = false; return }
-        if (query.isBlank()) { searchResponse = SearchResponse(emptyList(), 0); searching = false; return }
-        val request = SearchRequest(query, if (wholeLibrary) null else current?.id, searchSettings)
+        if (query.isBlank()) { searching = false; return }
+        runSearch(append = false)
+    }
+    fun loadMoreSearch() {
+        if (searching || closing || closed || query.isBlank() || searchResponse.results.size >= searchResponse.total) return
+        runSearch(append = true)
+    }
+    private fun runSearch(append: Boolean) {
+        val generation = searchGeneration
+        val library = wholeLibrary || current == null
+        val request = SearchRequest(query, if (library) null else current?.id, searchSettings,
+            offset = if (append) searchResponse.results.size else 0,
+            settingsScope = if (library) SearchSettingsScope.LIBRARY else SearchSettingsScope.PRESET)
+        searching = true
         searchJob = scope.launch {
-            searching = true
             try {
-                delay(200)
+                if (!append) delay(200)
                 val response = commands.withLock {
                     flushPending()
                     ensureActive()
                     io { repository.search(request) }
                 }
                 ensureActive()
-                searchResponse = response
+                if (generation == searchGeneration) searchResponse = if (append)
+                    response.copy(results = (searchResponse.results + response.results).distinctBy { it.document.id }) else response
             } catch (e: Exception) { if (e !is CancellationException) error = e.message }
-            finally { if (isActive) searching = false }
+            finally { if (isActive && generation == searchGeneration) searching = false }
         }
     }
     fun navigate(result: SearchResult) {
@@ -372,7 +401,8 @@ class LibraryController(
         val imported = io { packages.import(bytes, policy) }
         cancelImport()
         reload()
-        imported.firstOrNull()?.let { current = it; searchSettings = io { repository.preference(currentPreset()!!) } }
+        imported.firstOrNull()?.let { current = it }
+        loadSearchSettings()
         loadSheetSettings()
         refreshSearch()
         status = "Импорт завершён"

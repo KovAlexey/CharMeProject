@@ -121,6 +121,30 @@ class AppTest {
         compose.onNodeWithText("Пресеты").performClick()
         compose.onNodeWithTag("global-search").assertDoesNotExist()
     }
+    @Test fun searchLoadsMoreWithoutLosingTheVisibleGroupAndResetsForANewQuery() {
+        val controller = start()
+        compose.runOnIdle { controller.create(controller.presets.first(), "Поиск страницами") }
+        compose.waitUntil(10000) { controller.current != null && !controller.busy }
+        compose.runOnIdle {
+            val state = controller.current!!
+            val entries = (0 until 450).map { ListEntry("entry_${it.toString().padStart(3, '0')}", "Совпадение", "Личная запись $it") }
+            controller.edit(state.copy(values = state.values + ("disciplines" to FieldValue(entries = entries))))
+        }
+        compose.onNodeWithTag("open-search").performClick()
+        compose.onNodeWithTag("global-search").performTextInput("совпадение")
+        compose.waitUntil(10000) { !controller.searching && controller.searchResponse.results.size == 200 }
+        val lastFirstPage = "search-result:${controller.searchResponse.results.last().document.id}"
+        compose.onNodeWithTag("search-results").performScrollToNode(hasTestTag("search-more"))
+        compose.onNodeWithTag("search-more").performClick()
+        compose.waitUntil(10000) { !controller.searching && controller.searchResponse.results.size == 400 }
+        compose.onNodeWithTag(lastFirstPage).assertIsDisplayed()
+        assertEquals(400, controller.searchResponse.results.map { it.document.id }.distinct().size)
+        compose.onNodeWithTag("global-search").performTextReplacement("без совпадений")
+        compose.waitUntil(10000) { !controller.searching }
+        assertEquals(0, controller.searchResponse.total)
+        compose.onNodeWithTag("search-more").assertDoesNotExist()
+        assertNull(controller.error)
+    }
     @Test fun sheetDisablesInputDuringCommandAndRestoresItAfterCancellation() {
         val opened = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()

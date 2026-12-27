@@ -129,4 +129,43 @@ class RpgUiInstrumentedTest {
             compose.onNodeWithTag("global-search").assertDoesNotExist()
         } finally { remove(controller(), id) }
     }
+
+    @Test fun libraryAndSystemSearchFiltersRemainIndependentAcrossRecreation() {
+        val c = start()
+        val id = c.current!!.id
+        var originalGlobal: SearchSettings? = null
+        var originalLocal: SearchSettings? = null
+        try {
+            // Use known settings without relying on what a previous run saved in this library.
+            compose.runOnIdle {
+                c.changeSearchScope(true); originalGlobal = c.searchSettings; c.configureSearch(SearchSettings())
+                c.changeSearchScope(false); originalLocal = c.searchSettings; c.configureSearch(SearchSettings())
+            }
+            compose.onNodeWithTag("open-search").performClick()
+            compose.onNodeWithTag("global-search").performTextInput("Дух")
+            compose.onNodeWithTag("global-search").performImeAction()
+            compose.onNodeWithText("Описания").performClick()
+            assertFalse(c.searchSettings.descriptions)
+            compose.onNodeWithTag("search-scope").performClick()
+            assertTrue(c.searchSettings.descriptions)
+            compose.onNodeWithText("Заметки", useUnmergedTree = false).performClick()
+            assertFalse(c.searchSettings.notes)
+            compose.onNodeWithTag("search-scope").performClick()
+            assertFalse(c.searchSettings.descriptions)
+            assertTrue(c.searchSettings.notes)
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(10000) { controller().current?.id == id && !controller().busy }
+            assertFalse(controller().searchSettings.descriptions)
+            compose.onNodeWithTag("search-scope").performClick()
+            assertTrue(controller().searchSettings.descriptions)
+            assertFalse(controller().searchSettings.notes)
+        } finally {
+            compose.runOnIdle {
+                controller().closeSearch()
+                controller().changeSearchScope(true); originalGlobal?.let(controller()::configureSearch)
+                controller().changeSearchScope(false); originalLocal?.let(controller()::configureSearch)
+            }
+            remove(controller(), id)
+        }
+    }
 }

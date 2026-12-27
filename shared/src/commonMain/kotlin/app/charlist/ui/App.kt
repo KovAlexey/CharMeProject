@@ -237,30 +237,36 @@ fun CharListApp(controller: LibraryController) {
 
 @Composable private fun SearchScreen(controller: LibraryController, navigate: (SearchResult) -> Unit) {
     var catalogDetail by remember { mutableStateOf<SearchDocument?>(null) }
+    val library = controller.wholeLibrary || controller.current == null
+    val listState = remember(controller.query, library, if (library) null else controller.current?.id, controller.searchSettings) { LazyListState() }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(controller.wholeLibrary || controller.current == null, { controller.changeSearchScope(it) }, enabled = controller.current != null)
+            Switch(controller.wholeLibrary || controller.current == null, { controller.changeSearchScope(it) }, enabled = controller.current != null, modifier = Modifier.testTag("search-scope"))
             Text("Вся библиотека", Modifier.padding(start = 8.dp))
             Spacer(Modifier.weight(1f))
             Text("Найдено: ${controller.searchResponse.total}", style = MaterialTheme.typography.labelLarge)
         }
-        val sections = (if (controller.wholeLibrary || controller.current == null) controller.presets else listOfNotNull(controller.currentPreset()))
-            .flatMap { it.sections }.map { it.id to it.title }.distinct() + listOf("__notes" to "Заметки", "__interface" to "Страницы и действия")
+        Text(if (library) "Фильтры всей библиотеки" else "Фильтры системы: ${controller.currentPreset()?.name.orEmpty()}", style = MaterialTheme.typography.labelSmall)
+        val sections = (if (library) controller.presets else listOfNotNull(controller.currentPreset()))
+            .flatMap { preset -> preset.sections.map { section ->
+                (if (library) librarySectionKey(preset.id, section.id) else section.id) to
+                    (if (library) "${preset.name} · ${section.title}" else section.title)
+            } }.distinctBy { it.first } + listOf("__notes" to "Заметки", "__interface" to "Страницы и действия")
         SearchOptions(controller.searchSettings, sections, controller::configureSearch)
         if (controller.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        LazyColumn(Modifier.testTag("search-results"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.testTag("search-results"), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!controller.searching && controller.searchResponse.results.isEmpty()) item { Text("Совпадений нет. Проверьте область поиска и включённые разделы.", Modifier.padding(16.dp)) }
             val groups = controller.searchResponse.results.groupBy { result ->
                 val d = result.document
                 Triple(d.catalog, d.address.characterId ?: "${d.presetId}:${d.presetVersion}", d.sectionId)
             }
-            groups.forEach { (_, results) ->
+            groups.forEach { (group, results) ->
                 val d = results.first().document
                 val preset = controller.presets.find { it.id == d.presetId && it.version == d.presetVersion }
-                val page = preset?.pageForField(d.address.fieldId)?.title
+                val page = preset?.sheetPages()?.find { it.id == d.address.pageId }?.title ?: preset?.pageForField(d.address.fieldId)?.title
                 val path = listOfNotNull(page, d.sectionTitle).distinct().joinToString(" / ")
                 val title = if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / $path" else "${d.characterName} / $path"
-                item { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
+                item(key = "search-group:${group.first}:${group.second}:${group.third}") { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
                 items(results, key = { it.document.id }) { result ->
                     Card(onClick = { if (result.document.catalog) catalogDetail = result.document else navigate(result) }, modifier = Modifier.fillMaxWidth().testTag("search-result:${result.document.id}")) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -271,7 +277,12 @@ fun CharListApp(controller: LibraryController) {
                     }
                 }
             }
-            if (controller.searchResponse.total > controller.searchResponse.results.size) item { Text("Показаны первые ${controller.searchResponse.results.size} результатов. Уточните запрос.") }
+            if (controller.searchResponse.total > controller.searchResponse.results.size) item(key = "search-more") {
+                Column {
+                    Text("Показано ${controller.searchResponse.results.size} из ${controller.searchResponse.total}")
+                    OutlinedButton(onClick = controller::loadMoreSearch, enabled = !controller.searching, modifier = Modifier.testTag("search-more")) { Text("Показать ещё") }
+                }
+            }
         }
     }
     catalogDetail?.let { document -> AlertDialog(onDismissRequest = { catalogDetail = null }, title = { Text(document.title) },

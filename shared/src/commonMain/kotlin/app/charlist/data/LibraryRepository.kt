@@ -61,6 +61,12 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
     fun setPreference(presetId: String, settings: SearchSettings) {
         q.putPreference("search:$presetId", AppJson.encodeToString(settings))
     }
+    // '__library' cannot collide with a valid preset ID (which must start with a letter).
+    fun librarySearchPreference(): SearchSettings = q.getPreference("search:__library").executeAsOneOrNull()
+        ?.let { AppJson.decodeFromString<SearchSettings>(it) } ?: SearchSettings()
+    fun setLibrarySearchPreference(settings: SearchSettings) {
+        q.putPreference("search:__library", AppJson.encodeToString(settings))
+    }
     // Display settings are local to this character/device, outside portable backup settings.
     fun preferences(): Map<String, String> = q.allPreferences().executeAsList().filter { it.key.startsWith("search:") }.associate { it.key to it.value_ }
     fun sheetPreference(state: CharacterState, preset: PresetDefinition): SheetPreferences =
@@ -80,19 +86,31 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
         if (tokens.isEmpty()) return SearchResponse(emptyList(), 0)
         val presets = presets().associateBy { it.id to it.version }
         val current = request.characterId?.let(::character)
-        val personal = (current?.let(::listOf) ?: characters()).flatMap { state ->
-            val preset = presets.getValue(state.presetId to state.presetVersion)
-            SearchIndex.personal(preset, state, sheetPreference(state, preset))
+        val libraryScope = request.settingsScope == SearchSettingsScope.LIBRARY || current == null && request.settings == null
+        val global = if (libraryScope) request.settings ?: librarySearchPreference() else null
+        val settings = presets.mapValues { (_, preset) ->
+            if (global != null) global.forLibraryPreset(preset) else (request.settings ?: preference(preset)).forPreset(preset)
         }
+        val personal = if (current != null) {
+            val preset = presets.getValue(current.presetId to current.presetVersion)
+            SearchIndex.personal(preset, current, sheetPreference(current, preset))
+        } else q.allPreferences().executeAsList().asSequence().filter { it.key.startsWith("sheet:") }
+            .map { it.key.removePrefix("sheet:") to AppJson.decodeFromString<SheetPreferences>(it.value_) }
+            .filter { (_, settings) -> settings.userPages.isNotEmpty() || settings.savedRolls.isNotEmpty() }
+            .flatMap { (owner, settings) ->
+                val state = q.getCharacter(owner).executeAsOneOrNull()?.let { AppJson.decodeFromString<CharacterState>(it.state) }
+                val preset = state?.let { presets[it.presetId to it.presetVersion] }
+                if (state == null || preset == null) emptySequence() else SearchIndex.personal(preset, state, settings.normalized(preset)).asSequence()
+            }.toList()
         val matches = (q.searchCandidates(likePattern(tokens.first()), request.characterId).executeAsList().map { json ->
             AppJson.decodeFromString<SearchDocument>(json)
         } + personal).mapNotNull { doc ->
             if (doc.catalog && current != null && (doc.presetId != current.presetId || doc.presetVersion != current.presetVersion)) return@mapNotNull null
-            val preset = presets[doc.presetId to doc.presetVersion] ?: return@mapNotNull null
-            SearchIndex.match(doc, request, (request.settings ?: preference(preset)).forPreset(preset))
+            val resolved = settings[doc.presetId to doc.presetVersion] ?: return@mapNotNull null
+            SearchIndex.match(doc, request, resolved)
         }.sortedWith(compareBy<SearchResult>({ it.document.catalog }, { normalizeSearch(it.document.characterName) },
-            { it.document.address.characterId.orEmpty() }, { it.document.sectionTitle }, { it.score }, { normalizeSearch(it.document.title) }))
-        return SearchResponse(matches.take(request.limit.coerceIn(1, 1000)), matches.size)
+            { it.document.address.characterId.orEmpty() }, { it.document.sectionTitle }, { it.score }, { normalizeSearch(it.document.title) }, { it.document.id }))
+        return SearchResponse(matches.drop(request.offset.coerceAtLeast(0)).take(request.limit.coerceIn(1, 1000)), matches.size)
     }
     fun rebuildIndex() = database.transaction {
         q.clearDocuments()

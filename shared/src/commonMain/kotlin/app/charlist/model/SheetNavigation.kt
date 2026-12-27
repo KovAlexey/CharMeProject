@@ -56,6 +56,18 @@ fun SearchSettings.forPreset(preset: PresetDefinition): SearchSettings = copy(ex
     preset.sections.filter { it.id in excludedSections || it.previousSectionIds.any(excludedSections::contains) }.map { it.id }.toSet() +
         excludedSections.filter { it in setOf("__notes", "__interface") })
 
+fun librarySectionKey(presetId: String, sectionId: String): String = "$presetId/$sectionId"
+
+/** Global section filters belong to a system; identical section IDs in another system are independent. */
+fun SearchSettings.forLibraryPreset(preset: PresetDefinition): SearchSettings = copy(excludedSections =
+    excludedSections.mapNotNull { key ->
+        when {
+            key in setOf("__notes", "__interface") -> key
+            key.startsWith("${preset.id}/") -> key.substringAfter('/')
+            else -> null
+        }
+    }.toSet()).forPreset(preset)
+
 object SheetNavigation {
     private val idPattern = Regex("[a-zA-Z][a-zA-Z0-9_.-]{0,95}")
     fun validate(preset: PresetDefinition) {

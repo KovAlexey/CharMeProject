@@ -85,3 +85,10 @@ tasks.register<JavaExec>("verifyAndroidTransfer") {
     mainClass.set("app.charlist.AndroidTransferFixtures")
     args("verify", rootProject.layout.buildDirectory.dir("android-transfer").get().asFile.absolutePath)
 }
+
+tasks.register<JavaExec>("benchmarkSearch") {
+    dependsOn("desktopTestClasses")
+    classpath = tasks.named<Test>("desktopTest").get().classpath
+    mainClass.set("app.charlist.SearchBenchmark")
+    args(rootProject.layout.buildDirectory.dir("search-benchmark").get().asFile.absolutePath)
+}

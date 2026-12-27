@@ -3,7 +3,8 @@ package app.charlist.search
 import app.charlist.model.*
 import kotlinx.serialization.Serializable
 
-fun normalizeSearch(text: String): String = text.lowercase().replace('ё', 'е').trim().replace(Regex("\\s+"), " ")
+private val searchWhitespace = Regex("\\s+")
+fun normalizeSearch(text: String): String = text.lowercase().replace('ё', 'е').trim().replace(searchWhitespace, " ")
 fun searchTokens(text: String): List<String> = normalizeSearch(text).split(' ').filter(String::isNotEmpty).distinct()
 fun likePattern(token: String): String = "%" + token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -27,12 +28,19 @@ fun likePattern(token: String): String = "%" + token.replace("\\", "\\\\").repla
 ) {
     fun allText() = listOf(title, aliases.joinToString(" "), values, description, notes).joinToString(" ")
 }
+enum class SearchSettingsScope { PRESET, LIBRARY }
+
 data class SearchRequest(
     val query: String,
     val characterId: String? = null,
     val settings: SearchSettings? = null,
     val limit: Int = 200,
-)
+    val offset: Int = 0,
+    val settingsScope: SearchSettingsScope = SearchSettingsScope.PRESET,
+) {
+    internal val normalizedQuery = normalizeSearch(query)
+    internal val tokens = normalizedQuery.split(' ').filter(String::isNotEmpty).distinct()
+}
 data class SearchResult(val document: SearchDocument, val snippet: String, val matchedIn: String, val score: Int)
 data class SearchResponse(val results: List<SearchResult>, val total: Int)
 
@@ -108,10 +116,12 @@ object SearchIndex {
             if (settings.descriptions) add("Описание" to document.description)
             if (settings.notes) add("Заметки" to document.notes)
         }
-        val tokens = searchTokens(request.query)
-        if (tokens.isEmpty() || tokens.any { token -> fields.none { token in normalizeSearch(it.second) } }) return null
-        val query = normalizeSearch(request.query)
-        val name = normalizeSearch(document.title)
+        val tokens = request.tokens
+        val normalizedFields = arrayOfNulls<String>(fields.size)
+        fun normalized(index: Int): String = normalizedFields[index] ?: normalizeSearch(fields[index].second).also { normalizedFields[index] = it }
+        if (tokens.isEmpty() || tokens.any { token -> fields.indices.none { token in normalized(it) } }) return null
+        val query = request.normalizedQuery
+        val name = if (settings.names) normalized(0) else ""
         val score = when {
             settings.names && name == query -> 0
             settings.names && name.startsWith(query) -> 1
@@ -119,7 +129,7 @@ object SearchIndex {
             settings.names && tokens.all { token -> document.aliases.any { token in normalizeSearch(it) } } -> 3
             else -> 4
         }
-        val best = fields.first { (_, value) -> tokens.any { it in normalizeSearch(value) } }
+        val best = fields[fields.indices.first { index -> tokens.any { it in normalized(index) } }]
         // A bounded fragment keeps long ability descriptions from overwhelming results.
         val raw = best.second
         val start = raw.lowercase().replace('ё', 'е').indexOf(tokens.first()).coerceIn(0, raw.length)
