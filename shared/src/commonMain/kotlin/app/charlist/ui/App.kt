@@ -3,6 +3,7 @@ package app.charlist.ui
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -22,9 +27,9 @@ import app.charlist.engine.FormulaSession
 import app.charlist.engine.PresetMigration
 import app.charlist.model.*
 import app.charlist.search.*
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 
-private val CharListColors = darkColorScheme(
+internal val CharListColors = darkColorScheme(
     primary = Color(0xFFE6A5AC), onPrimary = Color(0xFF44232A), primaryContainer = Color(0xFF63303C),
     secondary = Color(0xFFD4C2A3), background = Color(0xFF151519), surface = Color(0xFF1F1F25),
     surfaceVariant = Color(0xFF303038), outline = Color(0xFF77717A),
@@ -32,12 +37,24 @@ private val CharListColors = darkColorScheme(
 
 @Composable
 fun CharListApp(controller: LibraryController) {
-    MaterialTheme(colorScheme = CharListColors) {
+    val theme = ThemeEngine.theme(controller.currentPreset(), controller.sheetSettings.themeId)
+    MaterialTheme(colorScheme = ThemeEngine.colors(theme), typography = ThemeEngine.typography(theme)) {
+        val searchFocus = remember { FocusRequester() }
+        LaunchedEffect(controller.searchFocusVersion) { if (controller.searchFocusVersion > 0) searchFocus.requestFocus() }
         var screen by remember { mutableStateOf("characters") }
         var create by remember { mutableStateOf(false) }
         var deleting by remember { mutableStateOf<CharacterState?>(null) }
         LaunchedEffect(controller) { controller.initialize() }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) false else when {
+                event.isCtrlPressed && event.key == Key.S -> { controller.saveNow(); true }
+                event.isCtrlPressed && event.key == Key.F -> { controller.focusSearch(); true }
+                event.isCtrlPressed && event.key in listOf(Key.One, Key.Two, Key.Three) -> {
+                    controller.availablePages().getOrNull(listOf(Key.One, Key.Two, Key.Three).indexOf(event.key))?.let { controller.showPage(it.id) }; true
+                }
+                else -> false
+            }
+        }, color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppHeader(controller,
                     onLibrary = { screen = "characters"; controller.clearSelection(); controller.updateQuery("") },
@@ -45,9 +62,12 @@ fun CharListApp(controller: LibraryController) {
                 OutlinedTextField(
                     value = controller.query,
                     onValueChange = { controller.updateQuery(it); screen = "characters" },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocus), singleLine = true,
                     placeholder = { Text("Поиск по названиям, значениям, описаниям и заметкам…") },
-                    trailingIcon = { if (controller.query.isNotEmpty()) TextButton(onClick = { controller.updateQuery("") }) { Text("Очистить") } },
+                    trailingIcon = { if (controller.query.isNotEmpty()) Row {
+                        if (controller.current != null) TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.QUERY, controller.query)) }) { Text("☆") }
+                        TextButton(onClick = { controller.updateQuery("") }) { Text("Очистить") }
+                    } },
                 )
                 if (controller.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -154,8 +174,8 @@ fun CharListApp(controller: LibraryController) {
         text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!allocation) {
                 OutlinedTextField(name, { name = it }, label = { Text("Имя персонажа") }, singleLine = true)
-            ChoiceInput("Пресет", selected?.let { "${it.name} · v${it.version}" }.orEmpty(),
-                controller.presets.map { "${it.name} · v${it.version}" }) { label -> selected = controller.presets.find { "${it.name} · v${it.version}" == label } }
+            ChoiceInputIds("Пресет", selected?.let { "${it.id}:${it.version}" }.orEmpty(),
+                controller.presets.map { "${it.id}:${it.version}" to "${it.name} · v${it.version}" }) { id -> selected = controller.presets.find { "${it.id}:${it.version}" == id } }
             } else {
                 Text("Распределение характеристик", style = MaterialTheme.typography.titleMedium)
                 budgets.forEach { budget -> Text("${budget.label}: ${budget.fields.sumOf { values[it]?.number ?: 0.0 }} / ${budget.total}") }
@@ -197,7 +217,7 @@ fun CharListApp(controller: LibraryController) {
             Text("Найдено: ${controller.searchResponse.total}", style = MaterialTheme.typography.labelLarge)
         }
         val sections = (if (controller.wholeLibrary || controller.current == null) controller.presets else listOfNotNull(controller.currentPreset()))
-            .flatMap { it.sections }.map { it.id to it.title }.distinct() + ("__notes" to "Заметки")
+            .flatMap { it.sections }.map { it.id to it.title }.distinct() + listOf("__notes" to "Заметки", "__interface" to "Страницы и действия")
         SearchOptions(controller.searchSettings, sections, controller::configureSearch)
         if (controller.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,7 +228,10 @@ fun CharListApp(controller: LibraryController) {
             }
             groups.forEach { (_, results) ->
                 val d = results.first().document
-                val title = if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / ${d.sectionTitle}" else "${d.characterName} / ${d.sectionTitle}"
+                val preset = controller.presets.find { it.id == d.presetId && it.version == d.presetVersion }
+                val page = preset?.pageForField(d.address.fieldId)?.title
+                val path = listOfNotNull(page, d.sectionTitle).distinct().joinToString(" / ")
+                val title = if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / $path" else "${d.characterName} / $path"
                 item { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
                 items(results, key = { it.document.id }) { result ->
                     Card(onClick = { if (result.document.catalog) catalogDetail = result.document else navigate(result) }, modifier = Modifier.fillMaxWidth()) {
@@ -254,41 +277,64 @@ fun CharListApp(controller: LibraryController) {
 private data class SheetPart(val section: SectionDefinition, val field: FieldDefinition? = null, val entry: ListEntry? = null) {
     val key get() = "${section.id}:${field?.id.orEmpty()}:${entry?.id.orEmpty()}"
 }
-private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapsed: Set<String>): List<SheetPart> = buildList {
-    preset.sections.forEach { section ->
+private fun sheetParts(sections: List<SectionDefinition>, state: CharacterState, collapsed: Set<String>, overrides: Map<String, ComponentOverride>): List<SheetPart> = buildList {
+    sections.forEach { section ->
         add(SheetPart(section))
-        if (section.id !in collapsed) section.fields.forEach { field ->
+        if (section.id !in collapsed) section.fields.withIndex().sortedBy { overrides["field.${it.value.id}"]?.order ?: it.index }.map { it.value }
+            .filter { overrides["field.${it.id}"]?.hidden != true }.forEach { field ->
             add(SheetPart(section, field))
             state.values[field.id]?.entries.orEmpty().forEach { add(SheetPart(section, field, it)) }
         }
     }
 }
 
-@Composable private fun CharacterSheet(controller: LibraryController) {
+private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<SheetPart>> = buildList {
+    val row = mutableListOf<SheetPart>()
+    fun flush() { if (row.isNotEmpty()) { add(row.toList()); row.clear() } }
+    parts.forEach { part ->
+        if (part.field == null || part.field.type == FieldType.LIST && part.entry == null) {
+            flush(); add(listOf(part))
+        } else {
+            row += part
+            if (row.size == if (columns) 2 else 1) flush()
+        }
+    }
+    flush()
+}
+
+@Composable internal fun CharacterPage(controller: LibraryController, useColumns: Boolean) {
     val state = controller.current ?: return
     val preset = controller.currentPreset() ?: return
-    var collapsed by remember(state.id) { mutableStateOf(setOf<String>()) }
+    val page = controller.currentPage() ?: return
+    val settings = controller.sheetSettings
+    val collapsed = settings.collapsedSections
+    val sections = page.sectionIds.mapNotNull { id -> preset.sections.find { it.id == id } }
     var entryEditor by remember(state.id) { mutableStateOf<Pair<FieldDefinition, ListEntry?>?>(null) }
     var automationDialog by remember { mutableStateOf(false) }
     var actionDialog by remember { mutableStateOf<ActionDefinition?>(null) }
     var migrationTarget by remember { mutableStateOf<PresetDefinition?>(null) }
-    val listState = rememberLazyListState()
+    val position = settings.scrollPositions[page.id] ?: ScrollPosition()
+    val listState = remember { LazyListState(position.index, position.offset) }
     val formulaSession = remember(preset, state.id) { FormulaSession(preset) }
     val calculation = remember(preset, state) { formulaSession.calculate(state) }
-    val parts = sheetParts(preset, state, collapsed)
-    LaunchedEffect(controller.navigationVersion) {
+    val visibleOverrides = settings.effectiveOverrides(preset) + controller.revealedComponents.associateWith { key ->
+        (settings.effectiveOverrides(preset)[key] ?: ComponentOverride()).copy(hidden = false)
+    }
+    val rows = sheetRows(sheetParts(sections, state, collapsed, visibleOverrides), useColumns)
+    LaunchedEffect(listState) {
+        snapshotFlow { ScrollPosition(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+            .distinctUntilChanged().collect { controller.rememberScroll(state.id, page.id, it) }
+    }
+    LaunchedEffect(controller.navigationVersion, page.id) {
         val address = controller.jump ?: return@LaunchedEffect
-        if (address.fieldId == "__notes") { listState.animateScrollToItem(parts.size + 1); return@LaunchedEffect }
-        val section = preset.sections.find { it.fields.any { f -> f.id == address.fieldId } } ?: return@LaunchedEffect
-        collapsed -= section.id
-        delay(50)
-        val index = sheetParts(preset, state, collapsed).indexOfFirst { it.field?.id == address.fieldId && it.entry?.id == address.entryId }
+        if (address.fieldId == "__notes" && page.includeNotes) { listState.animateScrollToItem(rows.size + 1); return@LaunchedEffect }
+        val index = rows.indexOfFirst { row -> row.any { it.field?.id == address.fieldId && it.entry?.id == address.entryId } }
         if (index >= 0) listState.animateScrollToItem(index + 1)
     }
-    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(state = listState, modifier = Modifier.testTag("sheet-content"), verticalArrangement = Arrangement.spacedBy(if (settings.compact) 6.dp else 10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(state.name, { if (it.isNotBlank()) controller.edit(state.copy(name = it)) }, enabled = !controller.busy, label = { Text("Имя персонажа") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(state.name, { if (it.isNotBlank()) controller.edit(state.copy(name = it)) }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT, label = { Text("Имя персонажа") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Text("${preset.name} · v${preset.version} · ${if (state.automation) "Автоматизация включена" else "Ручной лист"}", color = MaterialTheme.colorScheme.secondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = controller::exportCharacter, enabled = !controller.busy) { Text("Экспорт") }
@@ -309,16 +355,26 @@ private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapse
                 preset.creationBudgets.forEach { budget -> Text("${budget.label}: ${budget.fields.sumOf { state.values[it]?.number ?: 0.0 }} / ${budget.total}") }
             }
         }
-        items(parts, key = { it.key }) { part ->
+        items(rows, key = { row -> row.joinToString("/") { it.key } }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { part ->
             val field = part.field
             if (field == null) {
-                Surface(Modifier.fillMaxWidth().clickable { collapsed = if (part.section.id in collapsed) collapsed - part.section.id else collapsed + part.section.id }, color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp)) {
-                    Text("${if (part.section.id in collapsed) "+" else "−"}  ${part.section.title}", Modifier.padding(14.dp), style = MaterialTheme.typography.titleMedium)
+                Surface(Modifier.weight(1f).testTag("section:${part.section.id}").clickable { controller.configureSheet(settings.copy(collapsedSections = if (part.section.id in collapsed) collapsed - part.section.id else collapsed + part.section.id)) }, color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp)) {
+                    Text("${if (part.section.id in collapsed) "+" else "−"}  ${part.section.title}", Modifier.padding(if (settings.compact) 8.dp else 14.dp), style = MaterialTheme.typography.titleMedium)
                 }
             } else {
                 val highlighted = controller.jump?.let { it.fieldId == field.id && it.entryId == part.entry?.id } == true
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Card(Modifier.weight(1f).testTag("field:${field.id}:${part.entry?.id.orEmpty()}"), colors = CardDefaults.cardColors(containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(if (settings.compact) 8.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (settings.compact) 4.dp else 6.dp)) {
+                        if (part.entry == null) FlowRow {
+                            TextButton(onClick = { controller.detailField = field.id }) { Text("Подробнее") }
+                            if (field.type in setOf(FieldType.INTEGER, FieldType.DECIMAL)) TextButton(onClick = { controller.prepareRoll(field.id) }) { Text("В бросок") }
+                            TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.FIELD, field.id), true) }) { Text("Закрепить") }
+                            if (settings.mode == InterfaceMode.CUSTOMIZE) {
+                                TextButton(onClick = { controller.configureSheet(settings.copy(overrides = settings.overrides + ("field.${field.id}" to ComponentOverride(hidden = true)))) }) { Text("Скрыть") }
+                                TextButton(onClick = { controller.moveComponent("field.${field.id}", -1) }) { Text("↑") }
+                            }
+                        }
                         if (part.entry != null) {
                             val entry = part.entry
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -327,12 +383,12 @@ private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapse
                                     if (entry.values.isNotEmpty()) Text(entry.values.entries.joinToString(" · ") { (id, v) -> "${field.children.find { it.id == id }?.label ?: id}: ${v.display()}" })
                                     if (entry.description.isNotBlank()) Text(entry.description)
                                 }
-                                TextButton(onClick = { entryEditor = field to entry }, enabled = !controller.busy) { Text("Изменить") }
+                                TextButton(onClick = { entryEditor = field to entry }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT) { Text("Изменить") }
                             }
                         } else if (field.type == FieldType.LIST) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(field.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                TextButton(onClick = { entryEditor = field to null }, enabled = !controller.busy) { Text("+ Добавить") }
+                                TextButton(onClick = { entryEditor = field to null }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT) { Text("+ Добавить") }
                             }
                         } else {
                             val value = state.values[field.id] ?: field.emptyValue()
@@ -340,18 +396,19 @@ private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapse
                                 Text(field.label, style = MaterialTheme.typography.labelLarge)
                                 Text(calculation.values[field.id]?.toString() ?: "Ошибка", style = MaterialTheme.typography.headlineSmall)
                                 Text("Формула: ${field.formula}", style = MaterialTheme.typography.bodySmall)
-                            } else ValueInput(field, value, enabled = !controller.busy) { controller.edit(state.copy(values = state.values + (field.id to it))) }
+                            } else ValueInput(field, value, enabled = !controller.busy && settings.mode != InterfaceMode.CUSTOMIZE && (settings.mode == InterfaceMode.EDIT || field.widget == Widget.RESOURCE)) { controller.writeBinding(field.id, it) }
                             if (field.formula == null && (calculation.values[field.id] ?: value.number) != value.number && value.number != null)
                                 Text("С эффектами: ${calculation.values[field.id]}", color = MaterialTheme.colorScheme.primary)
-                            DescriptionInput(value.description, enabled = !controller.busy) { controller.edit(state.copy(values = state.values + (field.id to value.copy(description = it)))) }
+                            DescriptionInput(value.description, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT) { controller.writeBinding(field.id, (controller.current?.values?.get(field.id) ?: value).copy(description = it)) }
                         }
                         if (part.entry == null && field.description.isNotBlank()) Text(field.description, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
+            } }
         }
-        item { OutlinedTextField(state.notes, { controller.edit(state.copy(notes = it)) }, enabled = !controller.busy, label = { Text("Заметки персонажа") }, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)) }
-        if (state.journal.isNotEmpty()) item {
+        if (page.includeNotes) item { OutlinedTextField(state.notes, { controller.edit(state.copy(notes = it)) }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT, label = { Text("Заметки персонажа") }, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)) }
+        if (page.includeNotes && state.journal.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Журнал действий", style = MaterialTheme.typography.titleLarge)
                 state.journal.takeLast(20).reversed().forEach { Text("${it.title}\n${it.detail}") }
@@ -361,7 +418,7 @@ private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapse
     }
     entryEditor?.let { (field, entry) ->
         EntryDialog(field, entry, preset.catalog.filter { it.fieldId == field.id }, controller.newId,
-            enabled = !controller.busy,
+            enabled = !controller.busy && settings.mode == InterfaceMode.EDIT,
             onDismiss = { entryEditor = null }, onSave = { updated ->
                 val value = state.values[field.id] ?: field.emptyValue()
                 val entries = value.entries.orEmpty()
@@ -446,20 +503,31 @@ private fun sheetParts(preset: PresetDefinition, state: CharacterState, collapse
     }
 }
 
+@Composable internal fun ChoiceInputIds(label: String, value: String, options: List<Pair<String, String>>, onChange: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = options.find { it.first == value }?.second.orEmpty()
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("$label: ${selected.ifBlank { "Выбрать" }} ▾") }
+        DropdownMenu(expanded, { expanded = false }) { options.forEach { (id, name) ->
+            DropdownMenuItem(text = { Text(if (options.count { it.second == name } > 1) "$name · $id" else name) }, onClick = { onChange(id); expanded = false })
+        } }
+    }
+}
+
 @Composable private fun DescriptionInput(value: String, enabled: Boolean = true, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(value.isNotEmpty()) }
     TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) { Text(if (expanded) "Скрыть описание" else "+ Описание", style = MaterialTheme.typography.labelSmall) }
     if (expanded) OutlinedTextField(value, onChange, enabled = enabled, label = { Text("Описание") }, modifier = Modifier.fillMaxWidth())
 }
 
-@Composable private fun EntryDialog(field: FieldDefinition, original: ListEntry?, catalog: List<CatalogEntry>, newId: () -> String,
+@Composable internal fun EntryDialog(field: FieldDefinition, original: ListEntry?, catalog: List<CatalogEntry>, newId: () -> String,
     enabled: Boolean = true,
     onDismiss: () -> Unit, onSave: (ListEntry) -> Unit, onDelete: (() -> Unit)?) {
     var entry by remember { mutableStateOf(original ?: ListEntry(newId(), "", values = field.children.associate { it.id to it.emptyValue() })) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(field.label) },
         text = { Column(Modifier.heightIn(max = 550.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (original == null && catalog.isNotEmpty()) ChoiceInput("Из справочника", "Выбрать", catalog.map { it.title }) { title ->
-                val reference = catalog.first { it.title == title }; entry = entry.copy(title = reference.title, description = reference.description)
+            if (original == null && catalog.isNotEmpty()) ChoiceInputIds("Из справочника", "", catalog.map { it.id to it.title }) { id ->
+                val reference = catalog.first { it.id == id }; entry = entry.copy(title = reference.title, description = reference.description)
             }
             OutlinedTextField(entry.title, { entry = entry.copy(title = it) }, label = { Text("Название") }, singleLine = true)
             field.children.forEach { child -> ValueInput(child, entry.values[child.id] ?: child.emptyValue()) { entry = entry.copy(values = entry.values + (child.id to it)) } }

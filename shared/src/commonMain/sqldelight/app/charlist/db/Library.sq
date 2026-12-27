@@ -78,6 +78,8 @@ AND (:owner IS NULL OR character_id = :owner OR character_id IS NULL);
 
 getPreference:
 SELECT value FROM preference WHERE key = ?;
+deletePreference:
+DELETE FROM preference WHERE key = ?;
 putPreference:
 INSERT OR REPLACE INTO preference(key, value) VALUES (?, ?);
 allPreferences:

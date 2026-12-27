@@ -20,6 +20,7 @@ android {
     }
     buildFeatures { compose = true }
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.layout.buildDirectory.dir("android-transfer/input"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("examples"))
 }
 tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach {
     dependsOn(":shared:prepareAndroidTransferFixtures")

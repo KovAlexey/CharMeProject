@@ -64,7 +64,7 @@ class RuleEngine(private val nextDie: (Int) -> Int, private val newId: () -> Str
         }
         val next = state.copy(values = updated, effects = effects,
             journal = (state.journal + JournalEntry(newId(), action.label,
-                listOfNotNull(roll?.explain(), script?.log?.takeIf { it.isNotEmpty() }).joinToString("\n"))).takeLast(500))
+                listOfNotNull(roll?.explain(), script?.log?.takeIf { it.isNotEmpty() }).joinToString("\n"), if (roll != null) "roll" else "action")).takeLast(500))
         Validation.character(preset, next)
         require(FormulaEngine.calculate(preset, next).errors.isEmpty()) { "Действие приводит к ошибке вычислений" }
         return next

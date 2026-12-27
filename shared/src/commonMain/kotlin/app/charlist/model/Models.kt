@@ -23,7 +23,8 @@ val AppJson = Json { prettyPrint = true; encodeDefaults = true }
     val children: List<FieldDefinition> = emptyList(),
     val defaultValue: FieldValue? = null,
 )
-@Serializable data class SectionDefinition(val id: String, val title: String, val fields: List<FieldDefinition>)
+@Serializable data class SectionDefinition(val id: String, val title: String, val fields: List<FieldDefinition>,
+    val previousSectionIds: List<String> = emptyList())
 @Serializable data class PresetDraft(val id: String, val definition: PresetDefinition)
 @Serializable data class SearchSettings(
     val names: Boolean = true,
@@ -47,6 +48,10 @@ val AppJson = Json { prettyPrint = true; encodeDefaults = true }
     val catalog: List<CatalogEntry> = emptyList(),
     val actions: List<ActionDefinition> = emptyList(),
     val creationBudgets: List<CreationBudget> = emptyList(),
+    val pages: List<PageDefinition> = emptyList(),
+    val menuCategories: List<MenuCategoryDefinition> = emptyList(),
+    val startPageId: String? = null,
+    val layout: LayoutDefinition? = null,
 ) {
     fun fields() = sections.flatMap { it.fields }
     fun field(id: String) = fields().firstOrNull { it.id == id }
@@ -79,7 +84,7 @@ val AppJson = Json { prettyPrint = true; encodeDefaults = true }
     val effects: List<ActiveEffect> = emptyList(),
     val journal: List<JournalEntry> = emptyList(),
 )
-@Serializable data class JournalEntry(val id: String, val title: String, val detail: String)
+@Serializable data class JournalEntry(val id: String, val title: String, val detail: String, val kind: String = "action")
 
 fun FieldDefinition.emptyValue(): FieldValue = defaultValue ?: when (type) {
     FieldType.TEXT -> FieldValue(text = "")
@@ -92,12 +97,14 @@ fun FieldDefinition.emptyValue(): FieldValue = defaultValue ?: when (type) {
 object Validation {
     private val idPattern = Regex("[a-zA-Z][a-zA-Z0-9_.-]{0,95}")
     fun preset(preset: PresetDefinition) {
-        require(preset.formatVersion == 1) { "Неподдерживаемый формат пресета" }
+        require(preset.formatVersion in 1..2) { "Неподдерживаемый формат пресета" }
         require(idPattern.matches(preset.id) && preset.version > 0) { "Некорректный ID или версия пресета" }
         require(preset.name.isNotBlank() && preset.sections.isNotEmpty()) { "Пресету нужны название и разделы" }
         require(preset.sections.map { it.id }.distinct().size == preset.sections.size) { "Повторяющиеся ID разделов" }
         require(preset.fields().map { it.id }.distinct().size == preset.fields().size) { "Повторяющиеся ID полей" }
         require(preset.sections.all { idPattern.matches(it.id) && it.title.isNotBlank() }) { "Некорректный раздел" }
+        SheetNavigation.validate(preset)
+        LayoutValidation.validate(preset)
         fun checkField(field: FieldDefinition, child: Boolean = false) {
             require(idPattern.matches(field.id) && field.label.isNotBlank()) { "Некорректное поле: ${field.id}" }
             require(field.min == null || field.min.isFinite())

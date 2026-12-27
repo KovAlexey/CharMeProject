@@ -35,7 +35,7 @@ class LifecycleInstrumentedTest {
     private fun createCharacter(): LibraryController {
         val c = controller()
         compose.waitUntil(15000) { c.presets.isNotEmpty() && !c.busy }
-        compose.runOnIdle { c.create(c.presets.first(), "Android-${UUID.randomUUID()}") }
+        compose.runOnIdle { c.create(c.presets.first { it.id == "vampire-v20" && it.version == 2 }, "Android-${UUID.randomUUID()}") }
         compose.waitUntil(10000) { c.current != null && !c.busy }
         return c
     }

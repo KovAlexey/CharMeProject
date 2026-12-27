@@ -54,13 +54,19 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
         q.clearCharacterDocuments(id)
         q.clearValues(id)
         q.deleteCharacter(id)
+        q.deletePreference("sheet:$id")
     }
     fun preference(preset: PresetDefinition): SearchSettings = q.getPreference("search:${preset.id}").executeAsOneOrNull()
-        ?.let { AppJson.decodeFromString(it) } ?: preset.searchDefaults
+        ?.let { AppJson.decodeFromString<SearchSettings>(it) }?.forPreset(preset) ?: preset.searchDefaults.forPreset(preset)
     fun setPreference(presetId: String, settings: SearchSettings) {
         q.putPreference("search:$presetId", AppJson.encodeToString(settings))
     }
-    fun preferences(): Map<String, String> = q.allPreferences().executeAsList().associate { it.key to it.value_ }
+    // Display settings are local to this character/device, outside portable backup settings.
+    fun preferences(): Map<String, String> = q.allPreferences().executeAsList().filter { it.key.startsWith("search:") }.associate { it.key to it.value_ }
+    fun sheetPreference(state: CharacterState, preset: PresetDefinition): SheetPreferences =
+        (q.getPreference("sheet:${state.id}").executeAsOneOrNull()?.let { AppJson.decodeFromString<SheetPreferences>(it) }
+            ?: SheetPreferences()).normalized(preset)
+    fun setSheetPreference(id: String, settings: SheetPreferences) { q.putPreference("sheet:$id", AppJson.encodeToString(settings)) }
     fun drafts(): List<PresetDraft> = q.allDrafts().executeAsList().map { PresetDraft(it.id, AppJson.decodeFromString(it.definition)) }
     fun saveDraft(draft: PresetDraft) { q.putDraft(draft.id, AppJson.encodeToString(draft.definition)) }
     fun deleteDraft(id: String) { q.deleteDraft(id) }
@@ -74,11 +80,16 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
         if (tokens.isEmpty()) return SearchResponse(emptyList(), 0)
         val presets = presets().associateBy { it.id to it.version }
         val current = request.characterId?.let(::character)
-        val matches = q.searchCandidates(likePattern(tokens.first()), request.characterId).executeAsList().mapNotNull { json ->
-            val doc = AppJson.decodeFromString<SearchDocument>(json)
+        val personal = (current?.let(::listOf) ?: characters()).flatMap { state ->
+            val preset = presets.getValue(state.presetId to state.presetVersion)
+            SearchIndex.personal(preset, state, sheetPreference(state, preset))
+        }
+        val matches = (q.searchCandidates(likePattern(tokens.first()), request.characterId).executeAsList().map { json ->
+            AppJson.decodeFromString<SearchDocument>(json)
+        } + personal).mapNotNull { doc ->
             if (doc.catalog && current != null && (doc.presetId != current.presetId || doc.presetVersion != current.presetVersion)) return@mapNotNull null
             val preset = presets[doc.presetId to doc.presetVersion] ?: return@mapNotNull null
-            SearchIndex.match(doc, request, request.settings ?: preference(preset))
+            SearchIndex.match(doc, request, (request.settings ?: preference(preset)).forPreset(preset))
         }.sortedWith(compareBy<SearchResult>({ it.document.catalog }, { normalizeSearch(it.document.characterName) },
             { it.document.address.characterId.orEmpty() }, { it.document.sectionTitle }, { it.score }, { normalizeSearch(it.document.title) }))
         return SearchResponse(matches.take(request.limit.coerceIn(1, 1000)), matches.size)

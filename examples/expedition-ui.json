@@ -1,0 +1,287 @@
+{
+  "id": "expedition",
+  "version": 2,
+  "name": "Экспедиция — декларативный интерфейс",
+  "sections": [
+    {
+      "id": "stats",
+      "title": "Характеристики",
+      "fields": [
+        {
+          "id": "strength",
+          "label": "Сила",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "spirit",
+          "label": "Дух",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10,
+          "defaultValue": {
+            "number": 3
+          }
+        },
+        {
+          "id": "energy_max",
+          "label": "Запас энергии",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "formula": "spirit * 2",
+          "defaultValue": {
+            "number": 6
+          }
+        },
+        {
+          "id": "energy",
+          "label": "Текущая энергия",
+          "type": "INTEGER",
+          "widget": "RESOURCE",
+          "min": 0,
+          "max": 20,
+          "defaultValue": {
+            "number": 6
+          }
+        },
+        {
+          "id": "carry",
+          "label": "Переносимый вес",
+          "type": "DECIMAL",
+          "widget": "NUMBER",
+          "formula": "sum(items.weight)"
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Снаряжение",
+      "fields": [
+        {
+          "id": "items",
+          "label": "Предметы",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "weight",
+              "label": "Вес",
+              "type": "DECIMAL",
+              "widget": "NUMBER",
+              "min": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "effort",
+      "label": "Усилие",
+      "condition": "energy > 0",
+      "dice": {
+        "pool": "max(1, strength + spirit)",
+        "sides": 10,
+        "difficulty": 6
+      },
+      "changes": [
+        {
+          "fieldId": "energy",
+          "expression": "-1"
+        }
+      ]
+    },
+    {
+      "id": "inspiration",
+      "label": "Вдохновение",
+      "effects": [
+        {
+          "id": "inspired",
+          "label": "Вдохновение",
+          "group": "inspired",
+          "stacking": "REPLACE",
+          "remainingTurns": 2,
+          "modifiers": [
+            {
+              "fieldId": "strength",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "label": "Отдых (Lua)",
+      "lua": "return {changes={{field='energy', amount=math.min(values.energy_max, values.energy + 1), add=false}}, log='Энергия восстановлена'}"
+    }
+  ],
+  "creationBudgets": [
+    {
+      "label": "Начальные характеристики",
+      "fields": [
+        "strength",
+        "spirit"
+      ],
+      "total": 6
+    }
+  ],
+  "formatVersion": 2,
+  "startPageId": "overview",
+  "pages": [
+    {
+      "id": "overview",
+      "title": "Обзор экспедиции",
+      "sectionIds": [],
+      "template": "OVERVIEW"
+    },
+    {
+      "id": "stats-page",
+      "title": "Показатели",
+      "sectionIds": [
+        "stats"
+      ],
+      "order": 1
+    },
+    {
+      "id": "inventory-page",
+      "title": "Рюкзак",
+      "sectionIds": [
+        "inventory"
+      ],
+      "order": 2,
+      "includeNotes": true
+    },
+    {
+      "id": "dashboard",
+      "title": "В пути",
+      "sectionIds": [],
+      "template": "DASHBOARD",
+      "order": 3
+    }
+  ],
+  "layout": {
+    "characterPanel": {
+      "subtitle": [
+        "spirit"
+      ],
+      "resources": [
+        "energy"
+      ]
+    },
+    "rollDice": {
+      "pool": "0",
+      "sides": 10,
+      "difficulty": 6
+    },
+    "themes": [
+      {
+        "id": "forest",
+        "name": "Лес",
+        "primary": "#A0CFA7",
+        "background": "#14201A",
+        "surface": "#203029"
+      }
+    ],
+    "pages": [
+      {
+        "pageId": "overview",
+        "components": [
+          {
+            "id": "overview-grid",
+            "type": "GRID",
+            "children": [
+              {
+                "id": "energy-counter",
+                "type": "COUNTER",
+                "binding": "energy",
+                "operational": true
+              },
+              {
+                "id": "energy-progress",
+                "type": "PROGRESS_BAR",
+                "binding": "energy"
+              },
+              {
+                "id": "strength-overview",
+                "type": "RATING",
+                "binding": "strength"
+              },
+              {
+                "id": "spirit-overview",
+                "type": "NUMBER_FIELD",
+                "binding": "spirit"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "stats-page",
+        "components": [
+          {
+            "id": "stats-tabs",
+            "type": "TABS",
+            "children": [
+              {
+                "id": "physical-tab",
+                "type": "COLUMN",
+                "label": "Тело",
+                "children": [
+                  {
+                    "id": "strength-sheet",
+                    "type": "RATING",
+                    "binding": "strength"
+                  }
+                ]
+              },
+              {
+                "id": "mental-tab",
+                "type": "EXPANDABLE_SECTION",
+                "label": "Дух",
+                "children": [
+                  {
+                    "id": "spirit-sheet",
+                    "type": "COUNTER",
+                    "binding": "spirit"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "inventory-page",
+        "components": [
+          {
+            "id": "items-table",
+            "type": "DATA_TABLE",
+            "binding": "items",
+            "sort": "title"
+          }
+        ]
+      },
+      {
+        "pageId": "dashboard",
+        "components": [
+          {
+            "id": "energy-dashboard",
+            "type": "COUNTER",
+            "binding": "energy",
+            "operational": true
+          },
+          {
+            "id": "dashboard-actions",
+            "type": "ACTION_GROUP",
+            "label": "Действия"
+          }
+        ]
+      }
+    ]
+  }
+}

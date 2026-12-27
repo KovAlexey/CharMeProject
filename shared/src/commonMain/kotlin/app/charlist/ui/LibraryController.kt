@@ -32,14 +32,25 @@ class LibraryController(
     var query by mutableStateOf(""); private set
     var wholeLibrary by mutableStateOf(false); private set
     var searchSettings by mutableStateOf(SearchSettings()); private set
+    var sheetSettings by mutableStateOf(SheetPreferences()); private set
     var searchResponse by mutableStateOf(SearchResponse(emptyList(), 0)); private set
     var searching by mutableStateOf(false); private set
     var jump by mutableStateOf<ElementAddress?>(null); private set
     var navigationVersion by mutableStateOf(0); private set
     var importPreview by mutableStateOf<ImportPreview?>(null); private set
+    var rollFields by mutableStateOf<List<String>>(emptyList()); private set
+    var rollModifier by mutableStateOf(0.0); private set
+    var rollPanelExpanded by mutableStateOf(false)
+    var lastRollDetail by mutableStateOf<String?>(null); private set
+    var searchFocusVersion by mutableStateOf(0); private set
+    var detailField by mutableStateOf<String?>(null)
+    var revealedComponents by mutableStateOf<Set<String>>(emptySet()); private set
+    private var contextOwner: String? = null
+    private var highlightJob: Job? = null
     private var importBytes: ByteArray? = null
     private val pending = linkedMapOf<String, CharacterState>()
     private val pendingDrafts = linkedMapOf<String, PresetDraft>()
+    private val pendingSheets = linkedMapOf<String, SheetPreferences>()
     private val mutex = Mutex()
     // Serialize whole commands, including their UI updates, not just individual SQL calls.
     private val commands = Mutex()
@@ -69,7 +80,8 @@ class LibraryController(
         if (closed) return@withLock
         try {
             val seed = builtInV20()
-            io { repository.install(seed) }
+            val legacy = builtInV20Legacy()
+            io { repository.database.transaction { repository.install(legacy); repository.install(seed) } }
             reload()
             status = "Все данные хранятся на устройстве"
         } catch (e: CancellationException) { throw e }
@@ -78,11 +90,114 @@ class LibraryController(
     private suspend fun reload() {
         val result = io { repository.characters() to repository.presets() }
         characters = (result.first.associateBy { it.id } + pending).values.toList()
-        presets = result.second
+        presets = result.second.sortedWith(compareBy<PresetDefinition> { it.id }.thenByDescending { it.version })
         drafts = (io { repository.drafts() }.associateBy { it.id } + pendingDrafts).values.toList()
         current = current?.let { old -> characters.find { it.id == old.id } }
+        loadSheetSettings()
+        currentPreset()?.let { preset -> searchSettings = io { repository.preference(preset) } }
     }
-    private fun hasPending() = pending.isNotEmpty() || pendingDrafts.isNotEmpty()
+    private suspend fun loadSheetSettings() {
+        val state = current
+        val preset = currentPreset()
+        sheetSettings = if (state == null || preset == null) SheetPreferences() else
+            (pendingSheets[state.id] ?: io { repository.sheetPreference(state, preset) }).normalized(preset)
+        if (contextOwner != state?.id) { contextOwner = state?.id; rollFields = emptyList(); rollModifier = 0.0; lastRollDetail = state?.journal?.lastOrNull { it.kind == "roll" }?.detail; detailField = null }
+    }
+    fun availablePages(): List<PageDefinition> {
+        val preset = currentPreset() ?: return emptyList()
+        val state = current ?: return emptyList()
+        return (preset.sheetPages() + sheetSettings.userPages.map { it.page }).sortedBy { it.order }
+            .filter { BindingEngine.condition(it.visibleWhen, preset, state) }
+    }
+    fun currentPage(): PageDefinition? = availablePages().let { pages -> pages.find { it.id == sheetSettings.lastPageId } ?: pages.find { it.id == sheetSettings.startPageId } ?: pages.firstOrNull() }
+    fun pageComponents(id: String): List<LayoutComponent>? = sheetSettings.userPages.find { it.page.id == id }?.components ?: currentPreset()?.components(id)
+    fun configureSheet(value: SheetPreferences) {
+        val state = current ?: return
+        val preset = currentPreset() ?: return
+        if (closing || closed) return
+        val normalized = value.normalized(preset)
+        if (normalized == sheetSettings) return
+        sheetSettings = normalized
+        pendingSheets[state.id] = normalized
+        scheduleSave()
+    }
+    fun showPage(id: String) {
+        if (availablePages().none { it.id == id }) return
+        jump = null
+        revealedComponents = emptySet()
+        configureSheet(sheetSettings.copy(lastPageId = id))
+    }
+    fun rememberScroll(characterId: String, pageId: String, position: ScrollPosition) {
+        if (current?.id != characterId || currentPage()?.id != pageId) return
+        configureSheet(sheetSettings.copy(scrollPositions = sheetSettings.scrollPositions + (pageId to position)))
+    }
+    fun writeBinding(id: String, value: FieldValue, operational: Boolean = false) {
+        val state = current ?: return
+        val preset = currentPreset() ?: return
+        if (sheetSettings.mode == InterfaceMode.CUSTOMIZE || sheetSettings.mode == InterfaceMode.PLAY && !operational && preset.field(id)?.widget != Widget.RESOURCE) return
+        try { edit(BindingEngine.write(preset, state, id, value)) } catch (e: Exception) { error = e.message }
+    }
+    fun toggleReference(reference: UiReference, pin: Boolean = false) {
+        val values = if (pin) sheetSettings.pinned else sheetSettings.favorites
+        val updated = if (reference in values) values - reference else values + reference
+        configureSheet(if (pin) sheetSettings.copy(pinned = updated) else sheetSettings.copy(favorites = updated))
+    }
+    fun moveComponent(id: String, direction: Int) {
+        val preset = currentPreset() ?: return
+        fun siblings(nodes: List<LayoutComponent>): List<String>? {
+            if (nodes.any { it.id == id }) return nodes.map { it.id }
+            return nodes.firstNotNullOfOrNull { siblings(it.children) }
+        }
+        val ids = siblings(pageComponents(currentPage()?.id.orEmpty()).orEmpty()) ?: preset.sections
+            .find { section -> section.fields.any { "field.${it.id}" == id } }?.fields?.map { "field.${it.id}" } ?: return
+        val overrides = sheetSettings.effectiveOverrides(preset)
+        val ordered = ids.withIndex().sortedBy { overrides[it.value]?.order ?: it.index }.map { it.value }.toMutableList()
+        val index = ordered.indexOf(id)
+        if (index < 0) return
+        ordered.add((index + direction).coerceIn(0, ordered.lastIndex), ordered.removeAt(index))
+        configureSheet(sheetSettings.copy(overrides = sheetSettings.overrides + ordered.mapIndexed { order, key -> key to (sheetSettings.overrides[key] ?: ComponentOverride()).copy(order = order) }))
+    }
+    fun prepareRoll(fieldId: String) {
+        if (currentPreset()?.field(fieldId)?.type !in setOf(FieldType.INTEGER, FieldType.DECIMAL)) return
+        rollFields = if (fieldId in rollFields) rollFields - fieldId else rollFields + fieldId
+    }
+    fun updateRollModifier(value: Double) { if (value.isFinite()) rollModifier = value }
+    fun clearRoll() { rollFields = emptyList(); rollModifier = 0.0 }
+    fun focusSearch() { searchFocusVersion++ }
+    fun rollPool(): Double = current?.let { state -> currentPreset()?.let { preset ->
+        val numbers = BindingEngine.numbers(preset, state)
+        rollFields.sumOf { numbers[it] ?: 0.0 } + rollModifier
+    } } ?: 0.0
+    fun rollDefinition(): DiceDefinition? = currentPreset()?.let { it.layout?.rollDice ?: it.actions.firstNotNullOfOrNull { action -> action.dice } }
+    fun performPreparedRoll() = operation {
+        val state = current ?: return@operation
+        val definition = requireNotNull(rollDefinition()) { "Пресет не задаёт параметры броска" }
+        val pool = rollPool()
+        require(pool.isFinite() && pool % 1.0 == 0.0 && pool in 0.0..100.0) { "Пул должен быть целым числом от 0 до 100" }
+        val action = ActionDefinition("prepared-roll", "Подготовленный бросок", dice = definition.copy(pool = pool.toInt().toString()))
+        val next = io { rules.execute(currentPreset()!!, state, action).let { updated ->
+            val journal = updated.journal.last()
+            updated.copy(journal = updated.journal.dropLast(1) + journal.copy(detail =
+                "${rollFields.joinToString(" + ") { currentPreset()!!.field(it)?.label ?: it }}; модификатор $rollModifier; пул $pool\n${journal.detail}")).also(repository::save)
+        } }
+        current = next; lastRollDetail = next.journal.lastOrNull()?.detail; reload(); refreshSearch()
+    }
+    fun savePreparedRoll(name: String) {
+        if (name.isBlank() || rollFields.isEmpty()) return
+        configureSheet(sheetSettings.copy(savedRolls = sheetSettings.savedRolls + SavedRoll(newId(), name, rollFields, rollModifier)))
+    }
+    fun loadPreparedRoll(roll: SavedRoll) { rollFields = roll.fields.filter { currentPreset()?.field(it) != null }; rollModifier = roll.modifier; rollPanelExpanded = true }
+    fun dispatch(command: UiCommand) {
+        when (command.type) {
+            UiCommandType.PREPARE_ROLL -> prepareRoll(command.target)
+            UiCommandType.NAVIGATE -> showPage(command.target)
+            UiCommandType.RUN_ACTION -> currentPreset()?.actions?.find { it.id == command.target }?.let { runAction(it) }
+            UiCommandType.DETAILS -> detailField = command.target
+            UiCommandType.FAVORITE -> toggleReference(UiReference(ReferenceKind.FIELD, command.target))
+            UiCommandType.PIN -> toggleReference(UiReference(ReferenceKind.FIELD, command.target), pin = true)
+        }
+    }
+    private fun hasPending() = pending.isNotEmpty() || pendingDrafts.isNotEmpty() || pendingSheets.isNotEmpty()
 
     suspend fun flush() = commands.withLock { if (!closed) flushPending() }
 
@@ -111,13 +226,15 @@ class LibraryController(
     private suspend fun flushPending() {
         val snapshot = pending.toMap()
         val draftSnapshot = pendingDrafts.toMap()
-        if (snapshot.isEmpty() && draftSnapshot.isEmpty()) return
+        val sheetSnapshot = pendingSheets.toMap()
+        if (snapshot.isEmpty() && draftSnapshot.isEmpty() && sheetSnapshot.isEmpty()) return
         // Cancellation may stop a debounce delay, but never interrupt a write transaction.
         withContext(NonCancellable) {
             try {
                 io { repository.database.transaction {
                     snapshot.values.forEach(repository::save)
                     draftSnapshot.values.forEach(repository::saveDraft)
+                    sheetSnapshot.forEach { (id, settings) -> repository.setSheetPreference(id, settings) }
                 } }
             } catch (e: Exception) {
                 status = "Не сохранено — повторите сохранение"
@@ -125,7 +242,8 @@ class LibraryController(
             }
             snapshot.forEach { (id, value) -> if (pending[id] == value) pending.remove(id) }
             draftSnapshot.forEach { (id, value) -> if (pendingDrafts[id] == value) pendingDrafts.remove(id) }
-            status = if (pending.isEmpty() && pendingDrafts.isEmpty()) "Сохранено на устройстве" else "Есть несохранённые изменения"
+            sheetSnapshot.forEach { (id, value) -> if (pendingSheets[id] == value) pendingSheets.remove(id) }
+            status = if (!hasPending()) "Сохранено на устройстве" else "Есть несохранённые изменения"
         }
     }
     fun edit(state: CharacterState) {
@@ -157,11 +275,30 @@ class LibraryController(
         current = io { repository.character(id) }
         val preset = currentPreset()!!
         searchSettings = io { repository.preference(preset) }
-        jump = address
+        loadSheetSettings()
+        var resolvedAddress = address
+        revealedComponents = emptySet()
+        address?.let { target ->
+            val resolved = target.componentId?.let { NavigationEngine.component(preset, sheetSettings.userPages, it) }
+                ?: NavigationEngine.field(preset, sheetSettings.userPages, target.fieldId, sheetSettings.lastPageId)
+            val page = availablePages().find { it.id == target.pageId } ?: resolved?.let { found -> availablePages().find { it.id == found.pageId } }
+            val section = preset.sections.find { it.fields.any { field -> field.id == target.fieldId } }
+            revealedComponents = resolved?.ancestors.orEmpty().toSet() + listOfNotNull(resolved?.componentId, "field.${target.fieldId}")
+            if (page != null) configureSheet(sheetSettings.copy(lastPageId = page.id,
+                collapsedCategories = sheetSettings.collapsedCategories - setOfNotNull(page.categoryId),
+                collapsedSections = sheetSettings.collapsedSections - setOfNotNull(section?.id),
+                collapsedComponents = sheetSettings.collapsedComponents - resolved?.ancestors.orEmpty().toSet(),
+                activeTabs = sheetSettings.activeTabs + resolved?.tabs.orEmpty()))
+            resolvedAddress = target.copy(pageId = page?.id, componentId = target.componentId ?: resolved?.componentId)
+        }
+        jump = resolvedAddress
         navigationVersion++
+        highlightJob?.cancel()
+        val highlighted = navigationVersion
+        highlightJob = scope.launch { delay(3000); if (navigationVersion == highlighted) jump = null }
         refreshSearch()
     }
-    fun clearSelection() = operation { current = null; wholeLibrary = true; jump = null; refreshSearch() }
+    fun clearSelection() = operation { current = null; sheetSettings = SheetPreferences(); wholeLibrary = true; jump = null; refreshSearch() }
     fun currentPreset(): PresetDefinition? = current?.let { state -> presets.find { it.id == state.presetId && it.version == state.presetVersion } }
     fun create(preset: PresetDefinition, name: String, initialValues: Map<String, FieldValue> = emptyMap()) = operation {
         current = io { repository.create(preset, name, initialValues) }
@@ -172,7 +309,7 @@ class LibraryController(
         refreshSearch()
     }
     fun duplicate(id: String) = operation { current = io { repository.copy(id) }; reload(); refreshSearch() }
-    fun delete(id: String) = operation { io { repository.delete(id) }; if (current?.id == id) current = null; reload(); refreshSearch() }
+    fun delete(id: String) = operation { io { repository.delete(id) }; pendingSheets.remove(id); if (current?.id == id) current = null; reload(); refreshSearch() }
     fun updateQuery(value: String) { query = value; refreshSearch() }
     fun changeSearchScope(value: Boolean) { wholeLibrary = value; refreshSearch() }
     fun configureSearch(value: SearchSettings) {
@@ -233,6 +370,7 @@ class LibraryController(
         cancelImport()
         reload()
         imported.firstOrNull()?.let { current = it; searchSettings = io { repository.preference(currentPreset()!!) } }
+        loadSheetSettings()
         refreshSearch()
         status = "Импорт завершён"
     }
@@ -252,6 +390,7 @@ class LibraryController(
     fun runAction(action: ActionDefinition) = operation {
         val state = current ?: return@operation
         val next = io { rules.execute(currentPreset()!!, state, action).also(repository::save) }
+        if (action.dice != null) lastRollDetail = next.journal.lastOrNull()?.detail
         current = next; reload(); refreshSearch()
     }
     fun endTurn() = operation {
@@ -269,7 +408,8 @@ class LibraryController(
         val preview = PresetMigration.preview(current!!, target)
         require(preview.errors.isEmpty()) { preview.errors.joinToString("\n") }
         val migrated = preview.character.copy(id = newId(), name = "${current!!.name} — v${target.version}")
-        io { repository.save(migrated) }
+        val migratedSettings = sheetSettings.normalized(target)
+        io { repository.database.transaction { repository.save(migrated); repository.setSheetPreference(migrated.id, migratedSettings) } }
         current = migrated
         reload(); refreshSearch()
     }

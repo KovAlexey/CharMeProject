@@ -65,6 +65,11 @@ import kotlinx.serialization.encodeToString
     var json by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var layoutEditor by remember { mutableStateOf(false) }
+    if (layoutEditor) {
+        LayoutDesigner(preset, onChange, newId) { layoutEditor = false }
+        return
+    }
     fun validate(): Boolean = try {
         Validation.preset(preset)
         val sample = CharacterState("preview", "Предпросмотр", preset.id, preset.version,
@@ -80,6 +85,7 @@ import kotlinx.serialization.encodeToString
             Button(onClick = { if (validate()) onPublish(preset) }) { Text("Опубликовать v${preset.version}") }
             OutlinedButton(onClick = { validate() }) { Text("Проверить") }
             OutlinedButton(onClick = { if (validate()) preview = true }) { Text("Предпросмотр") }
+            OutlinedButton(onClick = { layoutEditor = true }) { Text("Страницы и компоненты") }
             TextButton(onClick = { json = AppJson.encodeToString(preset) }) { Text("JSON / расширенные настройки") }
             TextButton(onClick = onCancel) { Text("Закрыть черновик") }
         }

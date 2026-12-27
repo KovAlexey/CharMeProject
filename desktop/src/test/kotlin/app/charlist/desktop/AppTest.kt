@@ -59,6 +59,7 @@ class AppTest {
             controller.edit(state.copy(values = state.values + ("disciplines" to FieldValue(entries = listOf(
                 ListEntry("thaum", "Тауматургия", "Личное описание способности", mapOf("rating" to FieldValue(number = 3.0))))))))
         }
+        compose.runOnIdle { controller.showPage("skills_page") }
         compose.onNode(hasSetTextAction() and hasText("Поиск по названиям", substring = true)).performTextInput("таум")
         compose.waitUntil(10000) { controller.searchResponse.results.isNotEmpty() && !controller.searching }
         compose.onNodeWithText("Тауматургия", useUnmergedTree = true).assertExists()

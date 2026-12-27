@@ -13,8 +13,10 @@ dependencies {
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0")
     testImplementation(kotlin("test-junit"))
     testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 }
 tasks.test {
+    systemProperty("charlist.projectDir", rootProject.projectDir.absolutePath)
     systemProperty("charlist.screenshotDir", layout.buildDirectory.dir("reports/screenshots").get().asFile.absolutePath)
 }
 compose.desktop {

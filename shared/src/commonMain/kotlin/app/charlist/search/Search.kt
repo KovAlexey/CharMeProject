@@ -7,7 +7,8 @@ fun normalizeSearch(text: String): String = text.lowercase().replace('ё', 'е')
 fun searchTokens(text: String): List<String> = normalizeSearch(text).split(' ').filter(String::isNotEmpty).distinct()
 fun likePattern(token: String): String = "%" + token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
-@Serializable data class ElementAddress(val characterId: String? = null, val fieldId: String, val entryId: String? = null)
+@Serializable data class ElementAddress(val characterId: String? = null, val fieldId: String, val entryId: String? = null,
+    val pageId: String? = null, val componentId: String? = null)
 @Serializable data class SearchDocument(
     val id: String,
     val address: ElementAddress,
@@ -36,7 +37,32 @@ data class SearchResult(val document: SearchDocument, val snippet: String, val m
 data class SearchResponse(val results: List<SearchResult>, val total: Int)
 
 object SearchIndex {
+    fun personal(preset: PresetDefinition, state: CharacterState, settings: SheetPreferences): List<SearchDocument> = buildList {
+        fun addDocument(id: String, title: String, address: ElementAddress, description: String = "") {
+            add(SearchDocument("character:${state.id}:personal:$id", address, state.name, preset.id, preset.version, preset.name,
+                "__interface", "Личный интерфейс", title, description = description))
+        }
+        settings.userPages.forEach { user ->
+            addDocument(user.page.id, user.page.title, ElementAddress(state.id, "__page", pageId = user.page.id))
+            user.components.flattenComponents().filter { it.searchable && it.label.isNotBlank() }.forEach { node ->
+                addDocument(node.id, node.label, ElementAddress(state.id, node.binding ?: "__component", pageId = user.page.id, componentId = node.id), node.description)
+            }
+        }
+        settings.savedRolls.forEach { saved -> addDocument(saved.id, saved.name, ElementAddress(state.id, "__roll", pageId = preset.pages.find { it.template == PageTemplate.DASHBOARD }?.id)) }
+    }
     fun character(preset: PresetDefinition, state: CharacterState): List<SearchDocument> = buildList {
+        preset.pages.forEach { page ->
+            add(SearchDocument("character:${state.id}:page:${page.id}", ElementAddress(state.id, "__page", pageId = page.id), state.name,
+                preset.id, preset.version, preset.name, "__interface", "Страницы", page.title))
+        }
+        preset.layout?.pages?.forEach { page -> page.components.flattenComponents().filter { it.searchable && it.label.isNotBlank() }.forEach { node ->
+            add(SearchDocument("character:${state.id}:component:${node.id}", ElementAddress(state.id, node.binding ?: "__component", pageId = page.pageId, componentId = node.id),
+                state.name, preset.id, preset.version, preset.name, "__interface", "Интерфейс", node.label, description = node.description))
+        } }
+        preset.actions.forEach { action ->
+            add(SearchDocument("character:${state.id}:action:${action.id}", ElementAddress(state.id, "__action:${action.id}", pageId = preset.pages.find { it.template == PageTemplate.DASHBOARD }?.id),
+                state.name, preset.id, preset.version, preset.name, "__interface", "Действия", action.label))
+        }
         preset.sections.forEach { section ->
             section.fields.filter { it.searchable }.forEach { field ->
                 val value = state.values[field.id] ?: field.emptyValue()
