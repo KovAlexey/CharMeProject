@@ -17,7 +17,7 @@ class NavigationLibraryTest {
 
     @Test fun v20VersionTwoPreservesEveryFieldAndOldCharacters() = runBlocking {
         val old = builtInV20Legacy()
-        val next = builtInV20()
+        val next = builtInV20Pages()
         Validation.preset(old)
         Validation.preset(next)
         assertEquals(1, old.version)
@@ -41,6 +41,26 @@ class NavigationLibraryTest {
             repository.setPreference(next.id, SearchSettings(excludedSections = setOf("disciplines", "resources")))
             assertEquals(setOf("learned_disciplines", "paths", "rituals", "status", "experience"), repository.preference(next).excludedSections)
         }
+    }
+
+    @Test fun v20CompactVersionPreservesDataAndPublishesGroupsWithoutChangingVersionTwo() = runBlocking {
+        val old = builtInV20Pages()
+        val compact = builtInV20()
+        Validation.preset(compact)
+        assertEquals(2, old.version)
+        assertEquals(3, compact.version)
+        assertEquals(old.sections, compact.sections)
+        assertEquals("identity", old.startPageId)
+        assertEquals("traits_page", compact.startPageId)
+        val nodes = compact.components("attributes_page")!!.flattenComponents()
+        assertEquals(listOf("Физические", "Социальные", "Ментальные"), nodes.filter { it.type == ComponentType.SECTION }.map { it.label })
+        assertEquals(9, nodes.count { it.type == ComponentType.RATING })
+        val original = CharacterState("manual", "Персонаж", old.id, old.version,
+            old.fields().associate { it.id to it.emptyValue() } + ("strength" to FieldValue(number = 8.0, description = "Сохранить")))
+        val preview = PresetMigration.preview(original, compact)
+        assertTrue(preview.errors.isEmpty())
+        assertEquals(original.values, preview.character.values)
+        assertEquals(2, original.presetVersion)
     }
 
     @Test fun localSettingsSurviveReopenStayOutOfPackagesAndAreDeletedWithCharacter() = runBlocking {

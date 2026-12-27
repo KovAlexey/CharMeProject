@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -35,7 +36,19 @@ import kotlinx.coroutines.launch
         val drawer = rememberDrawerState(DrawerValue.Closed)
         val scope = rememberCoroutineScope()
         val content: @Composable () -> Unit = {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxSize().testTag("sheet-swipe-area").then(
+                if (!tablet && preset.pages.isNotEmpty()) Modifier.pointerInput(drawer, density) {
+                    var distance = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onDragEnd = {
+                            if (distance < -64f * density) scope.launch { drawer.open() }
+                            distance = 0f
+                        },
+                        onDragCancel = { distance = 0f },
+                    ) { change, amount -> change.consume(); distance += amount }
+                } else Modifier
+            ), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!tablet) Row(Modifier.fillMaxWidth()) {
                     if (preset.pages.isNotEmpty()) TextButton(onClick = { scope.launch { drawer.open() } }, modifier = Modifier.testTag("sheet-menu").semantics { contentDescription = "Страницы" }) { Text("☰") }
                     Text(page.title, Modifier.weight(1f).padding(vertical = 12.dp).testTag("current-page"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -70,15 +83,7 @@ import kotlinx.coroutines.launch
                     if (wide && settings.menuExpanded) Box(Modifier.width(6.dp).fillMaxHeight().testTag("panel-resizer").pointerInput(density) {
                         detectHorizontalDragGestures { change, amount -> change.consume(); controller.configureSheet(controller.sheetSettings.copy(panelWidth = controller.sheetSettings.panelWidth + (amount / density).toInt())) }
                     })
-                    Box(Modifier.weight(1f).fillMaxHeight().then(if (!tablet) Modifier.pointerInput(page.id) {
-                        var distance = 0f
-                        detectHorizontalDragGestures(onDragEnd = {
-                            val pages = controller.availablePages()
-                            val index = pages.indexOfFirst { it.id == page.id }
-                            if (kotlin.math.abs(distance) > 100) pages.getOrNull(index + if (distance < 0) 1 else -1)?.let { controller.showPage(it.id) }
-                            distance = 0f
-                        }, onDragCancel = { distance = 0f }) { _, amount -> distance += amount }
-                    } else Modifier)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
                         key(state.id, page.id, settings.columns && canUseColumns) {
                             if (page.template == PageTemplate.SHEET && controller.pageComponents(page.id) == null) CharacterPage(controller, useColumns = settings.columns && canUseColumns)
                             else DeclarativePage(controller)
@@ -97,7 +102,7 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (tablet || preset.pages.isEmpty()) content() else ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen,
+        if (tablet || preset.pages.isEmpty()) content() else ModalNavigationDrawer(modifier = Modifier.clipToBounds(), drawerState = drawer, gesturesEnabled = drawer.isOpen,
             drawerContent = { ModalDrawerSheet(Modifier.widthIn(max = 300.dp).fillMaxHeight()) {
                 Text("Страницы листа", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
                 SheetMenu(controller, Modifier.weight(1f)) { id -> controller.showPage(id); scope.launch { drawer.close() } }
@@ -140,8 +145,14 @@ import kotlinx.coroutines.launch
     val scroll = rememberScrollState(settings.scrollPositions[page.id]?.offset ?: 0)
     LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { controller.rememberScroll(state.id, page.id, ScrollPosition(offset = it)) } }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).testTag("sheet-content"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(state.name, { if (it.isNotBlank()) controller.edit(controller.current!!.copy(name = it)) }, label = { Text("Имя персонажа") },
-            enabled = !controller.busy && settings.mode == InterfaceMode.EDIT, modifier = Modifier.fillMaxWidth())
+        if (page.template == PageTemplate.SHEET) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(state.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = controller::exportCharacter, enabled = !controller.busy) { Text("Экспорт") }
+        } else {
+            OutlinedTextField(state.name, { if (it.isNotBlank()) controller.edit(controller.current!!.copy(name = it)) }, label = { Text("Имя персонажа") },
+                enabled = !controller.busy && settings.mode == InterfaceMode.EDIT, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = controller::exportCharacter, enabled = !controller.busy) { Text("Экспорт") }
+        }
         if (page.template == PageTemplate.OVERVIEW) {
             Text("Быстрые переходы", style = MaterialTheme.typography.titleMedium)
             FlowRow { controller.availablePages().filter { it.id != page.id }.forEach { target -> TextButton(onClick = { controller.showPage(target.id) }) { Text(target.title) } } }

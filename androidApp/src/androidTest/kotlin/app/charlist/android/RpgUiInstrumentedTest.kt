@@ -44,6 +44,9 @@ class RpgUiInstrumentedTest {
             compose.onNodeWithTag("label:spirit-sheet").performScrollTo().performClick()
             assertEquals(listOf("strength", "spirit"), c.rollFields)
             compose.onNodeWithTag("sheet-content").performTouchInput { swipeLeft() }
+            compose.onNodeWithTag("sheet-navigation").assertIsDisplayed()
+            assertEquals("stats-page", c.currentPage()?.id)
+            compose.onNodeWithTag("page:inventory-page").performScrollTo().performClick()
             compose.waitUntil(10000) { c.currentPage()?.id == "inventory-page" }
             compose.onNodeWithText("Игра", useUnmergedTree = true).performClick()
             compose.waitUntil(10000) { c.currentPage()?.template == PageTemplate.DASHBOARD }
@@ -78,5 +81,52 @@ class RpgUiInstrumentedTest {
             assertTrue(controller().sheetSettings.pinned.any { it.target == "energy" })
             assertEquals(true, controller().sheetSettings.overrides["energy-progress"]?.hidden)
         } finally { remove(c, id) }
+    }
+
+    @Test fun searchButtonOpensFocusedFieldAndResultClosesIt() {
+        val c = start()
+        val id = c.current!!.id
+        try {
+            compose.runOnIdle { c.showPage("inventory-page") }
+            compose.onNodeWithTag("global-search").assertDoesNotExist()
+            compose.onNodeWithTag("open-search").performClick()
+            compose.onNodeWithTag("global-search").assertIsFocused().performTextInput("Дух")
+            compose.onNodeWithTag("global-search").performImeAction()
+            compose.waitUntil(10000) { !c.searching && c.searchResponse.results.any { it.document.address.fieldId == "spirit" } }
+            val resultTag = "search-result:${c.searchResponse.results.first { it.document.address.fieldId == "spirit" }.document.id}"
+            compose.onNodeWithTag("search-results").performScrollToNode(hasTestTag(resultTag))
+            compose.onNodeWithTag(resultTag).performClick()
+            compose.waitUntil(10000) { !c.busy && c.currentPage()?.id == "stats-page" }
+            compose.onNodeWithTag("global-search").assertDoesNotExist()
+            compose.onNodeWithTag("component:spirit-sheet").assertExists()
+            compose.onNodeWithTag("open-search").performClick()
+            compose.onNodeWithTag("close-search").performClick()
+            compose.onNodeWithTag("global-search").assertDoesNotExist()
+            assertEquals("", c.query)
+        } finally { remove(c, id) }
+    }
+
+    @Test fun v20CompactGroupsAndDotsSurviveSwipeNavigationAndRecreation() {
+        val c = controller()
+        compose.waitUntil(15000) { c.presets.any { it.id == "vampire-v20" && it.version == 3 } && !c.busy }
+        compose.runOnIdle { c.create(c.presets.first { it.id == "vampire-v20" && it.version == 3 }, "V20 Android") }
+        compose.waitUntil(10000) { c.current?.presetVersion == 3 && !c.busy }
+        val id = c.current!!.id
+        try {
+            compose.runOnIdle { c.showPage("attributes_page"); c.configureSheet(c.sheetSettings.copy(panelMode = CharacterPanelMode.MINIMAL)) }
+            compose.onNodeWithText("Физические").assertExists()
+            compose.onNodeWithContentDescription("Сила: 3").performScrollTo().performClick()
+            assertEquals(3.0, c.current!!.values.getValue("strength").number)
+            compose.onNodeWithTag("sheet-content").performTouchInput { swipeLeft() }
+            compose.onNodeWithTag("sheet-navigation").assertIsDisplayed()
+            assertEquals("attributes_page", c.currentPage()?.id)
+            compose.onNodeWithTag("page:traits_page").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Сила: 3").performScrollTo().performClick()
+            assertEquals(0.0, c.current!!.values.getValue("strength").number)
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(10000) { controller().current?.id == id && !controller().busy }
+            assertEquals(0.0, controller().current!!.values.getValue("strength").number)
+            compose.onNodeWithTag("global-search").assertDoesNotExist()
+        } finally { remove(controller(), id) }
     }
 }

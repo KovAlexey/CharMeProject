@@ -7,19 +7,30 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.charlist.data.ImportPolicy
 import app.charlist.engine.FormulaEngine
@@ -40,7 +51,11 @@ fun CharListApp(controller: LibraryController) {
     val theme = ThemeEngine.theme(controller.currentPreset(), controller.sheetSettings.themeId)
     MaterialTheme(colorScheme = ThemeEngine.colors(theme), typography = ThemeEngine.typography(theme)) {
         val searchFocus = remember { FocusRequester() }
-        LaunchedEffect(controller.searchFocusVersion) { if (controller.searchFocusVersion > 0) searchFocus.requestFocus() }
+        val focusManager = LocalFocusManager.current
+        val searchVisible = controller.searchExpanded || controller.query.isNotBlank()
+        LaunchedEffect(searchVisible, controller.searchFocusVersion) {
+            if (searchVisible) searchFocus.requestFocus() else focusManager.clearFocus()
+        }
         var screen by remember { mutableStateOf("characters") }
         var create by remember { mutableStateOf(false) }
         var deleting by remember { mutableStateOf<CharacterState?>(null) }
@@ -49,6 +64,7 @@ fun CharListApp(controller: LibraryController) {
             if (event.type != KeyEventType.KeyDown) false else when {
                 event.isCtrlPressed && event.key == Key.S -> { controller.saveNow(); true }
                 event.isCtrlPressed && event.key == Key.F -> { controller.focusSearch(); true }
+                event.key == Key.Escape && searchVisible -> { controller.closeSearch(); true }
                 event.isCtrlPressed && event.key in listOf(Key.One, Key.Two, Key.Three) -> {
                     controller.availablePages().getOrNull(listOf(Key.One, Key.Two, Key.Three).indexOf(event.key))?.let { controller.showPage(it.id) }; true
                 }
@@ -57,22 +73,27 @@ fun CharListApp(controller: LibraryController) {
         }, color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppHeader(controller,
-                    onLibrary = { screen = "characters"; controller.clearSelection(); controller.updateQuery("") },
-                    onPresets = { screen = "presets"; controller.updateQuery("") }, onCreate = { screen = "characters"; controller.updateQuery(""); create = true })
-                OutlinedTextField(
+                    onLibrary = { screen = "characters"; controller.clearSelection(); controller.closeSearch() },
+                    onPresets = { screen = "presets"; controller.closeSearch() }, onCreate = { screen = "characters"; controller.closeSearch(); create = true })
+                if (searchVisible) Row(Modifier.fillMaxWidth().testTag("search-panel"), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
                     value = controller.query,
                     onValueChange = { controller.updateQuery(it); screen = "characters" },
-                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocus), singleLine = true,
-                    placeholder = { Text("Поиск по названиям, значениям, описаниям и заметкам…") },
+                    modifier = Modifier.weight(1f).testTag("global-search").focusRequester(searchFocus), singleLine = true,
+                    placeholder = { Text("Поиск по названиям, значениям, описаниям и заметкам…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     trailingIcon = { if (controller.query.isNotEmpty()) Row {
                         if (controller.current != null) TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.QUERY, controller.query)) }) { Text("☆") }
-                        TextButton(onClick = { controller.updateQuery("") }) { Text("Очистить") }
+                        TextButton(onClick = { controller.updateQuery("") }, modifier = Modifier.semantics { contentDescription = "Очистить запрос" }) { Text("×") }
                     } },
                 )
+                    TextButton(onClick = controller::closeSearch, modifier = Modifier.testTag("close-search").semantics { contentDescription = "Закрыть поиск" }) { Text("✕") }
+                }
                 if (controller.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
-                        controller.query.isNotBlank() -> SearchScreen(controller) { controller.navigate(it); controller.updateQuery("") }
+                        controller.query.isNotBlank() -> SearchScreen(controller) { controller.navigate(it); controller.closeSearch() }
                         screen == "presets" -> PresetsScreen(controller)
                         controller.current != null -> CharacterSheet(controller)
                         else -> LibraryScreen(controller, onCreate = { create = true }, onDelete = { deleting = it })
@@ -122,10 +143,17 @@ fun CharListApp(controller: LibraryController) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onLibrary) { Text("Библиотека") }
                 TextButton(onClick = onPresets) { Text("Пресеты") }
+                if (!compact) TextButton(onClick = controller::focusSearch, modifier = Modifier.testTag("open-search")) { Text("Поиск") }
                 FilledTonalButton(onClick = onCreate, enabled = !controller.busy && controller.presets.isNotEmpty()) { Text(if (compact) "+ Создать" else "+ Персонаж") }
             }
         }
-        if (compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { brand(Modifier); navigation() }
+        if (compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                brand(Modifier.weight(1f))
+                TextButton(onClick = controller::focusSearch, modifier = Modifier.testTag("open-search")) { Text("Поиск") }
+            }
+            navigation()
+        }
         else Row(verticalAlignment = Alignment.CenterVertically) { brand(Modifier.weight(1f)); navigation() }
     }
 }
@@ -220,7 +248,7 @@ fun CharListApp(controller: LibraryController) {
             .flatMap { it.sections }.map { it.id to it.title }.distinct() + listOf("__notes" to "Заметки", "__interface" to "Страницы и действия")
         SearchOptions(controller.searchSettings, sections, controller::configureSearch)
         if (controller.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.testTag("search-results"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!controller.searching && controller.searchResponse.results.isEmpty()) item { Text("Совпадений нет. Проверьте область поиска и включённые разделы.", Modifier.padding(16.dp)) }
             val groups = controller.searchResponse.results.groupBy { result ->
                 val d = result.document
@@ -234,7 +262,7 @@ fun CharListApp(controller: LibraryController) {
                 val title = if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / $path" else "${d.characterName} / $path"
                 item { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
                 items(results, key = { it.document.id }) { result ->
-                    Card(onClick = { if (result.document.catalog) catalogDetail = result.document else navigate(result) }, modifier = Modifier.fillMaxWidth()) {
+                    Card(onClick = { if (result.document.catalog) catalogDetail = result.document else navigate(result) }, modifier = Modifier.fillMaxWidth().testTag("search-result:${result.document.id}")) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             HighlightedText(result.document.title, controller.query, true)
                             if (result.snippet != result.document.title) HighlightedText(result.snippet, controller.query)
@@ -385,6 +413,7 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
                                 }
                                 TextButton(onClick = { entryEditor = field to entry }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT) { Text("Изменить") }
                             }
+                            EntryStateInputs(controller, field, entry, !controller.busy && settings.mode == InterfaceMode.EDIT)
                         } else if (field.type == FieldType.LIST) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(field.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -463,13 +492,8 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
             }
         } else ChoiceInput(field.label, value.text.orEmpty(), field.options, enabled = enabled) { onChange(value.copy(text = it)) }
         FieldType.INTEGER, FieldType.DECIMAL -> {
-            if (field.widget == Widget.DOTS && (field.max ?: 10.0) <= 20.0) {
-                Text(field.label, style = MaterialTheme.typography.labelLarge)
-                FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (n in (field.min?.toInt() ?: 0)..(field.max?.toInt() ?: 10)) {
-                        FilterChip(value.number == n.toDouble(), { onChange(value.copy(number = n.toDouble())) }, enabled = enabled, label = { Text(n.toString()) })
-                    }
-                }
+            if (field.widget == Widget.DOTS && (field.min ?: 0.0) >= 0 && (field.max ?: 10.0) in 1.0..20.0) {
+                RatingInput(field, value, enabled, onChange = onChange)
             } else {
                 var input by remember(value.number) { mutableStateOf(value.display()) }
                 val parsed = input.replace(',', '.').toDoubleOrNull()
@@ -483,8 +507,12 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
                     }, enabled = enabled, label = { Text(field.label) }, modifier = Modifier.weight(1f), singleLine = true, isError = !valid,
                         supportingText = if (!valid) ({ Text("Введите допустимое число; в листе сохранено ${value.display()}") }) else null)
                     if (field.widget == Widget.RESOURCE) {
-                        OutlinedButton(onClick = { onChange(value.copy(number = (value.number ?: 0.0) - 1)) }, enabled = enabled && (value.number ?: 0.0) > (field.min ?: -Double.MAX_VALUE)) { Text("−") }
-                        OutlinedButton(onClick = { onChange(value.copy(number = (value.number ?: 0.0) + 1)) }, enabled = enabled && (value.number ?: 0.0) < (field.max ?: Double.MAX_VALUE)) { Text("+") }
+                        OutlinedButton(onClick = { onChange(value.copy(number = ((value.number ?: 0.0) - 1).coerceAtLeast(field.min ?: -Double.MAX_VALUE))) },
+                            modifier = Modifier.semantics { contentDescription = "${field.label}: уменьшить" },
+                            enabled = enabled && (value.number ?: 0.0) > (field.min ?: -Double.MAX_VALUE)) { Text("−") }
+                        OutlinedButton(onClick = { onChange(value.copy(number = ((value.number ?: 0.0) + 1).coerceAtMost(field.max ?: Double.MAX_VALUE))) },
+                            modifier = Modifier.semantics { contentDescription = "${field.label}: увеличить" },
+                            enabled = enabled && (value.number ?: 0.0) < (field.max ?: Double.MAX_VALUE)) { Text("+") }
                     }
                 }
             }
@@ -492,6 +520,52 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
         FieldType.TEXT -> OutlinedTextField(value.text.orEmpty(), { onChange(value.copy(text = it)) }, enabled = enabled, label = { Text(field.label) },
             modifier = Modifier.fillMaxWidth().then(if (field.widget == Widget.MULTILINE) Modifier.heightIn(min = 100.dp) else Modifier), singleLine = field.widget != Widget.MULTILINE)
         FieldType.LIST -> Unit
+    }
+}
+
+/** Paper-style circles: tap a rating to set it; tap its last filled dot again to reset. */
+@Composable internal fun RatingInput(field: FieldDefinition, value: FieldValue, enabled: Boolean,
+    labelModifier: Modifier = Modifier, onChange: (FieldValue) -> Unit) {
+    val maximum = field.max?.toInt() ?: 10
+    val minimum = field.min ?: 0.0
+    val current = value.number ?: minimum
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f)
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(field.label, labelModifier.weight(1f).semantics { stateDescription = "${value.display()} из $maximum" }, style = MaterialTheme.typography.bodyMedium)
+        Column {
+            (1..maximum).chunked(10).forEach { bank ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    bank.forEach { n ->
+                        if ((n - 1) % 5 == 0 && n != bank.first()) Spacer(Modifier.width(6.dp))
+                        Box(Modifier.size(width = 18.dp, height = 40.dp)
+                            .semantics { contentDescription = "${field.label}: $n"; selected = n <= current }
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
+                                enabled = enabled, onClickLabel = if (current == n.toDouble()) "Сбросить ${field.label}" else "Установить $n") {
+                                onChange(value.copy(number = if (current == n.toDouble()) minimum else n.toDouble().coerceAtLeast(minimum)))
+                            }, contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size(10.dp)) {
+                                if (n <= current) drawCircle(color) else drawCircle(color, style = Stroke(1.2.dp.toPx()))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** State choices stay next to the entry, without reopening its title/description editor. */
+@Composable internal fun EntryStateInputs(controller: LibraryController, field: FieldDefinition, entry: ListEntry, enabled: Boolean, operational: Boolean = false) {
+    field.children.filter { it.type == FieldType.CHOICE && it.widget == Widget.STATES }.forEach { child ->
+        Column(Modifier.testTag("entry-state:${field.id}:${entry.id}:${child.id}")) {
+            ValueInput(child, entry.values[child.id] ?: child.emptyValue(), enabled) { updated ->
+                val value = controller.current?.values?.get(field.id) ?: field.emptyValue()
+                controller.writeBinding(field.id, value.copy(entries = value.entries.orEmpty().map {
+                    if (it.id == entry.id) it.copy(values = it.values + (child.id to updated)) else it
+                }), operational)
+            }
+        }
     }
 }
 

@@ -1,6 +1,9 @@
 package app.charlist.desktop
 
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
@@ -60,6 +63,8 @@ class AppTest {
                 ListEntry("thaum", "Тауматургия", "Личное описание способности", mapOf("rating" to FieldValue(number = 3.0))))))))
         }
         compose.runOnIdle { controller.showPage("skills_page") }
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
+        compose.onNodeWithTag("open-search").performClick()
         compose.onNode(hasSetTextAction() and hasText("Поиск по названиям", substring = true)).performTextInput("таум")
         compose.waitUntil(10000) { controller.searchResponse.results.isNotEmpty() && !controller.searching }
         compose.onNodeWithText("Тауматургия", useUnmergedTree = true).assertExists()
@@ -67,6 +72,7 @@ class AppTest {
         compose.onNodeWithText("Тауматургия", useUnmergedTree = true).performClick()
         compose.waitUntil(10000) { controller.query.isEmpty() && !controller.busy }
         compose.waitForIdle()
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
         compose.onNodeWithText("Личное описание способности", useUnmergedTree = true).assertExists()
         screenshot("sheet.png")
         // The rule disposes the UI after the test; keep its in-memory database alive until then.
@@ -94,10 +100,26 @@ class AppTest {
     }
     @Test fun compactLayoutKeepsNavigationAndCreationAccessible() {
         start(compact = true)
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
+        compose.onNodeWithTag("open-search").assertIsDisplayed()
         compose.onNodeWithText("+ Создать").assertIsDisplayed()
         compose.onNodeWithText("Пресеты").assertIsDisplayed()
         compose.onNodeWithText("Библиотека").assertIsDisplayed()
         screenshot("phone.png", "phone")
+    }
+    @Test fun searchOpensFromHeaderClosesAndCanBeOpenedAgain() {
+        val controller = start(compact = true)
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
+        compose.onNodeWithTag("open-search").performClick()
+        compose.onNodeWithTag("global-search").assertIsDisplayed().assertIsFocused().performTextInput("несуществующий запрос")
+        compose.onNodeWithTag("close-search").performClick()
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
+        assertEquals("", controller.query)
+        assertFalse(controller.searching)
+        compose.onNodeWithTag("open-search").performClick()
+        compose.onNodeWithTag("global-search").assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithText("Пресеты").performClick()
+        compose.onNodeWithTag("global-search").assertDoesNotExist()
     }
     @Test fun sheetDisablesInputDuringCommandAndRestoresItAfterCancellation() {
         val opened = CompletableDeferred<Unit>()
@@ -113,6 +135,7 @@ class AppTest {
         val controller = start(files = files)
         compose.runOnIdle { controller.create(controller.presets.first(), "Анна") }
         compose.waitUntil(10000) { controller.current != null && !controller.busy }
+        compose.runOnIdle { controller.showPage("identity") }
         compose.onNodeWithText("Имя персонажа").performTextReplacement("Анна — изменено")
         compose.onNodeWithText("Экспорт").performClick()
         compose.waitUntil(10000) { opened.isCompleted }
@@ -123,6 +146,73 @@ class AppTest {
         compose.waitUntil(10000) { !controller.busy }
         compose.onNodeWithText("Имя персонажа").assertIsEnabled()
         assertEquals("Анна — изменено", controller.current!!.name)
+        assertNull(controller.error)
+    }
+    @Test fun manualV20PhoneEditsRatingsResourcesAndDamageWithoutEntryDialog() {
+        val controller = start(compact = true)
+        compose.runOnIdle { controller.create(controller.presets.first { it.version == 2 }, "Ручной лист") }
+        compose.waitUntil(10000) { controller.current != null && !controller.busy }
+        compose.runOnIdle { controller.showPage("attributes_page") }
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasContentDescription("Сила: 3"))
+        compose.onNodeWithContentDescription("Сила: 3").performScrollTo().performClick()
+        assertEquals(3.0, controller.current!!.values.getValue("strength").number)
+        compose.onNodeWithContentDescription("Сила: 3").performClick()
+        assertEquals(0.0, controller.current!!.values.getValue("strength").number)
+        compose.runOnIdle { controller.showPage("status_page") }
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasText("Максимальный запас крови"))
+        compose.onNodeWithText("Максимальный запас крови").performScrollTo().performTextReplacement("10")
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasText("Текущий запас крови"))
+        compose.onNodeWithText("Текущий запас крови").performScrollTo().performTextReplacement("8")
+        compose.onNodeWithContentDescription("Текущий запас крови: уменьшить").performScrollTo().performClick()
+        assertEquals(7.0, controller.current!!.values.getValue("blood").number)
+        assertEquals(10.0, controller.current!!.values.getValue("blood_max").number)
+        val damage = hasAnyAncestor(hasTestTag("entry-state:health:health_1:damage"))
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasTestTag("entry-state:health:health_1:damage"))
+        compose.onNode(hasText("Летальное") and damage).performScrollTo().performClick()
+        assertEquals("Летальное", controller.current!!.values.getValue("health").entries!![1].values.getValue("damage").text)
+        compose.onNode(hasText("Нет") and damage).performClick()
+        assertEquals("Нет", controller.current!!.values.getValue("health").entries!![1].values.getValue("damage").text)
+        compose.runOnIdle { controller.showPage("skills_page"); controller.showPage("status_page") }
+        assertEquals(7.0, controller.current!!.values.getValue("blood").number)
+        assertNull(controller.error)
+    }
+
+    @Test fun resourceStepsClampFractionalValuesAndKeepDescriptions() {
+        var value by androidx.compose.runtime.mutableStateOf(FieldValue(number = 0.5, description = "Личная заметка"))
+        val field = FieldDefinition("energy", "Энергия", FieldType.DECIMAL, Widget.RESOURCE, min = 0.0, max = 1.0)
+        compose.setContent { MaterialTheme { ValueInput(field, value) { value = it } } }
+        compose.onNodeWithContentDescription("Энергия: уменьшить").performClick()
+        assertEquals(0.0, value.number)
+        compose.onNodeWithContentDescription("Энергия: уменьшить").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Энергия: увеличить").performClick()
+        assertEquals(1.0, value.number)
+        compose.onNodeWithContentDescription("Энергия: увеличить").assertIsNotEnabled()
+        assertEquals("Личная заметка", value.description)
+    }
+
+    @Test fun manualV20EditsAndDeletesOnlyTheChosenDuplicateEntry() {
+        val controller = start(compact = true)
+        compose.runOnIdle { controller.create(controller.presets.first { it.version == 2 }, "Списки") }
+        compose.waitUntil(10000) { controller.current != null && !controller.busy }
+        val first = ListEntry("first", "Одинаковое название", "Первая заметка", mapOf("rating" to FieldValue(number = 2.0)))
+        val second = first.copy(id = "second", description = "Вторая заметка")
+        compose.runOnIdle {
+            val state = controller.current!!
+            controller.edit(state.copy(values = state.values + ("disciplines" to FieldValue(entries = listOf(first, second)))))
+            controller.showPage("disciplines_page")
+        }
+        val firstCard = hasAnyAncestor(hasTestTag("field:disciplines:first"))
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasTestTag("field:disciplines:first"))
+        compose.onNode(hasText("Изменить") and firstCard).performScrollTo().performClick()
+        val longText = "Мои заметки о сцене. ".repeat(80)
+        compose.onNodeWithText("Описание способности / заметки").performScrollTo().performTextReplacement(longText)
+        compose.onNode(hasText("Сохранить") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
+        assertEquals(longText, controller.current!!.values.getValue("disciplines").entries!![0].description)
+        assertEquals(second, controller.current!!.values.getValue("disciplines").entries!![1])
+        compose.onNodeWithTag("sheet-content").performScrollToNode(hasTestTag("field:disciplines:second"))
+        compose.onNode(hasText("Изменить") and hasAnyAncestor(hasTestTag("field:disciplines:second"))).performScrollTo().performClick()
+        compose.onNodeWithText("Удалить", useUnmergedTree = true).performClick()
+        assertEquals(listOf(first.copy(description = longText)), controller.current!!.values.getValue("disciplines").entries)
         assertNull(controller.error)
     }
     private fun screenshot(name: String, tag: String? = null) {

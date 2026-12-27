@@ -43,6 +43,7 @@ class LibraryController(
     var rollPanelExpanded by mutableStateOf(false)
     var lastRollDetail by mutableStateOf<String?>(null); private set
     var searchFocusVersion by mutableStateOf(0); private set
+    var searchExpanded by mutableStateOf(false); private set
     var detailField by mutableStateOf<String?>(null)
     var revealedComponents by mutableStateOf<Set<String>>(emptySet()); private set
     private var contextOwner: String? = null
@@ -81,7 +82,8 @@ class LibraryController(
         try {
             val seed = builtInV20()
             val legacy = builtInV20Legacy()
-            io { repository.database.transaction { repository.install(legacy); repository.install(seed) } }
+            val pages = builtInV20Pages()
+            io { repository.database.transaction { repository.install(legacy); repository.install(pages); repository.install(seed) } }
             reload()
             status = "Все данные хранятся на устройстве"
         } catch (e: CancellationException) { throw e }
@@ -163,7 +165,8 @@ class LibraryController(
     }
     fun updateRollModifier(value: Double) { if (value.isFinite()) rollModifier = value }
     fun clearRoll() { rollFields = emptyList(); rollModifier = 0.0 }
-    fun focusSearch() { searchFocusVersion++ }
+    fun focusSearch() { searchExpanded = true; searchFocusVersion++ }
+    fun closeSearch() { searchExpanded = false; updateQuery("") }
     fun rollPool(): Double = current?.let { state -> currentPreset()?.let { preset ->
         val numbers = BindingEngine.numbers(preset, state)
         rollFields.sumOf { numbers[it] ?: 0.0 } + rollModifier

@@ -48,6 +48,8 @@ import kotlin.io.encoding.Base64
     val enabled = inheritedEnabled && !controller.busy && BindingEngine.condition(node.enabledWhen, preset, state)
     val editable = enabled && !node.readOnly && settings.mode != InterfaceMode.CUSTOMIZE &&
         (settings.mode == InterfaceMode.EDIT || node.operational || field?.widget == Widget.RESOURCE) && !(state.automation && field?.formula != null)
+    val compactRating = node.type == ComponentType.RATING && field?.type == FieldType.INTEGER &&
+        (field.min ?: 0.0) >= 0 && (field.max ?: 10.0) in 1.0..20.0
     val overrides = settings.effectiveOverrides(preset)
     val children = node.children.withIndex().sortedBy { overrides[it.value.id]?.order ?: it.index }.map { it.value }
         .filter { (overrides[it.id]?.hidden != true || it.id in controller.revealedComponents) && BindingEngine.condition(it.visibleWhen, preset, state) }
@@ -71,7 +73,7 @@ import kotlin.io.encoding.Base64
             }
             if (node.hideable) TextButton(onClick = { controller.configureSheet(settings.copy(overrides = settings.overrides + (node.id to ComponentOverride(hidden = true)))) }) { Text("Скрыть") }
         }
-        if (label.isNotBlank() && node.type !in ComponentRegistry.containers && node.type !in setOf(ComponentType.BUTTON, ComponentType.NAVIGATION_BUTTON, ComponentType.ROLL_BUTTON)) {
+        if (!compactRating && label.isNotBlank() && node.type !in ComponentRegistry.containers && node.type !in setOf(ComponentType.LABEL, ComponentType.BUTTON, ComponentType.NAVIGATION_BUTTON, ComponentType.ROLL_BUTTON)) {
             Text(label, Modifier.testTag("label:${node.id}").combinedClickable(onClick = {
                 if (enabled) node.onClick?.let(controller::dispatch) ?: field?.let { if (it.type in setOf(FieldType.INTEGER, FieldType.DECIMAL)) controller.prepareRoll(it.id) else controller.detailField = it.id }
             }, onLongClick = { if (enabled) node.onLongPress?.let(controller::dispatch) ?: run { menu = true } }), style = MaterialTheme.typography.labelLarge)
@@ -151,6 +153,13 @@ import kotlin.io.encoding.Base64
                 LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
             }
             else -> if (field != null && value != null) {
+                if (compactRating) {
+                    RatingInput(field.copy(label = label), value, editable,
+                        labelModifier = Modifier.testTag("label:${node.id}").combinedClickable(
+                            onClick = { if (enabled) node.onClick?.let(controller::dispatch) ?: controller.prepareRoll(field.id) },
+                            onLongClick = { if (enabled) node.onLongPress?.let(controller::dispatch) ?: run { menu = true } }),
+                    ) { updated -> controller.writeBinding(field.id, updated, node.operational); node.onChange?.let(controller::dispatch) }
+                } else {
                 val widget = when (node.type) {
                     ComponentType.COUNTER -> if (field.type in setOf(FieldType.INTEGER, FieldType.DECIMAL)) Widget.RESOURCE else field.widget
                     ComponentType.RATING, ComponentType.SEGMENTED_BAR -> if (field.type == FieldType.INTEGER) Widget.DOTS else field.widget
@@ -160,6 +169,7 @@ import kotlin.io.encoding.Base64
                 }
                 ValueInput(field.copy(widget = widget, label = label), value, enabled = editable) { updated ->
                     controller.writeBinding(field.id, updated, node.operational); node.onChange?.let(controller::dispatch)
+                }
                 }
             }
         }
@@ -195,6 +205,7 @@ import kotlin.io.encoding.Base64
             if (entry.description.isNotBlank()) Text(entry.description)
             Text(entry.values.map { (id, child) -> "${field.children.find { it.id == id }?.label ?: id}: ${child.display()}" }.joinToString(" · "))
             }
+            EntryStateInputs(controller, field, entry, editable, node.operational)
             FlowRow {
                 TextButton(onClick = { editing = entry; open = true }, enabled = editable) { Text("Изменить") }
                 TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.ENTRY, field.id, entry.id)) }) { Text("Избранное") }

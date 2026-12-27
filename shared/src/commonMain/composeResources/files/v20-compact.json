@@ -1,0 +1,2043 @@
+{
+  "id": "vampire-v20",
+  "version": 3,
+  "name": "Vampire: The Masquerade V20",
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "identity_details",
+      "title": "Сведения о персонаже",
+      "previousSectionIds": [
+        "identity"
+      ],
+      "fields": [
+        {
+          "id": "player",
+          "label": "Игрок",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "chronicle",
+          "label": "Хроника",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "clan",
+          "label": "Клан",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "generation",
+          "label": "Поколение",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 20
+        },
+        {
+          "id": "nature",
+          "label": "Натура",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "demeanor",
+          "label": "Маска",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "concept",
+          "label": "Концепция",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "sire",
+          "label": "Сир",
+          "type": "TEXT",
+          "widget": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "biography",
+      "title": "Биография",
+      "previousSectionIds": [
+        "identity"
+      ],
+      "fields": [
+        {
+          "id": "biography",
+          "label": "Биография",
+          "type": "TEXT",
+          "widget": "MULTILINE"
+        }
+      ]
+    },
+    {
+      "id": "attributes",
+      "title": "Атрибуты",
+      "fields": [
+        {
+          "id": "strength",
+          "label": "Сила",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "dexterity",
+          "label": "Ловкость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "stamina",
+          "label": "Выносливость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "charisma",
+          "label": "Харизма",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "manipulation",
+          "label": "Манипулирование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "appearance",
+          "label": "Внешность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "perception",
+          "label": "Восприятие",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "intelligence",
+          "label": "Интеллект",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "wits",
+          "label": "Сообразительность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "talents",
+      "title": "Способности · Таланты",
+      "fields": [
+        {
+          "id": "alertness",
+          "label": "Бдительность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "athletics",
+          "label": "Атлетика",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "awareness",
+          "label": "Осведомлённость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "brawl",
+          "label": "Драка",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "empathy",
+          "label": "Эмпатия",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "expression",
+          "label": "Экспрессия",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "intimidation",
+          "label": "Запугивание",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "leadership",
+          "label": "Лидерство",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "streetwise",
+          "label": "Знание улиц",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "subterfuge",
+          "label": "Хитрость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "title": "Способности · Навыки",
+      "fields": [
+        {
+          "id": "animal_ken",
+          "label": "Знание животных",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "crafts",
+          "label": "Ремесло",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "drive",
+          "label": "Вождение",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "etiquette",
+          "label": "Этикет",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "firearms",
+          "label": "Стрельба",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "larceny",
+          "label": "Кража",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "melee",
+          "label": "Фехтование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "performance",
+          "label": "Исполнение",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "stealth",
+          "label": "Скрытность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "survival",
+          "label": "Выживание",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "knowledges",
+      "title": "Способности · Познания",
+      "fields": [
+        {
+          "id": "academics",
+          "label": "Академические знания",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "computer",
+          "label": "Компьютер",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "finance",
+          "label": "Финансы",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "investigation",
+          "label": "Расследование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "law",
+          "label": "Закон",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "medicine",
+          "label": "Медицина",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "occult",
+          "label": "Оккультизм",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "politics",
+          "label": "Политика",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "science",
+          "label": "Наука",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "technology",
+          "label": "Технология",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "learned_disciplines",
+      "title": "Дисциплины",
+      "previousSectionIds": [
+        "disciplines"
+      ],
+      "fields": [
+        {
+          "id": "disciplines",
+          "label": "Изученные дисциплины",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paths",
+      "title": "Пути",
+      "previousSectionIds": [
+        "disciplines"
+      ],
+      "fields": [
+        {
+          "id": "paths",
+          "label": "Пути",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rituals",
+      "title": "Ритуалы",
+      "previousSectionIds": [
+        "disciplines"
+      ],
+      "fields": [
+        {
+          "id": "rituals",
+          "label": "Ритуалы",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backgrounds",
+      "title": "Дополнения",
+      "previousSectionIds": [
+        "advantages"
+      ],
+      "fields": [
+        {
+          "id": "backgrounds",
+          "label": "Дополнения",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "merits_flaws",
+      "title": "Достоинства и недостатки",
+      "previousSectionIds": [
+        "advantages"
+      ],
+      "fields": [
+        {
+          "id": "merits",
+          "label": "Достоинства",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "flaws",
+          "label": "Недостатки",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "virtues",
+      "title": "Добродетели",
+      "previousSectionIds": [
+        "advantages"
+      ],
+      "fields": [
+        {
+          "id": "conscience",
+          "label": "Совесть / Убеждённость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "self_control",
+          "label": "Самоконтроль / Инстинкт",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "courage",
+          "label": "Смелость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "title": "Здоровье и ресурсы",
+      "previousSectionIds": [
+        "resources"
+      ],
+      "fields": [
+        {
+          "id": "path_name",
+          "label": "Человечность / Путь",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "humanity",
+          "label": "Значение человечности / пути",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "willpower_max",
+          "label": "Постоянная сила воли",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "willpower",
+          "label": "Текущая сила воли",
+          "type": "INTEGER",
+          "widget": "RESOURCE",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "blood_max",
+          "label": "Максимальный запас крови",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "blood",
+          "label": "Текущий запас крови",
+          "type": "INTEGER",
+          "widget": "RESOURCE",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "health",
+          "label": "Здоровье: уровни и повреждения",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "damage",
+              "label": "Повреждение",
+              "type": "CHOICE",
+              "widget": "STATES",
+              "options": [
+                "Нет",
+                "Ударное",
+                "Летальное",
+                "Аггравированное"
+              ]
+            }
+          ],
+          "defaultValue": {
+            "entries": [
+              {
+                "id": "health_0",
+                "title": "Здоров",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_1",
+                "title": "Задет",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_2",
+                "title": "Легко ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_3",
+                "title": "Ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_4",
+                "title": "Тяжело ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_5",
+                "title": "Искалечен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_6",
+                "title": "Обездвижен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "title": "Опыт",
+      "previousSectionIds": [
+        "resources"
+      ],
+      "fields": [
+        {
+          "id": "experience",
+          "label": "Доступный опыт",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 1000000
+        },
+        {
+          "id": "experience_total",
+          "label": "Полученный опыт",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 1000000
+        }
+      ]
+    },
+    {
+      "id": "possessions",
+      "title": "Имущество",
+      "fields": [
+        {
+          "id": "equipment",
+          "label": "Снаряжение",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        },
+        {
+          "id": "weapons",
+          "label": "Оружие",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        },
+        {
+          "id": "contacts",
+          "label": "Связи и персонажи",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "catalog": [
+    {
+      "id": "thaumaturgy",
+      "fieldId": "disciplines",
+      "title": "Тауматургия",
+      "aliases": [
+        "Thaumaturgy"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "identity",
+      "title": "Сведения о персонаже",
+      "sectionIds": [
+        "identity_details"
+      ],
+      "categoryId": "main_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "biography_page",
+      "title": "Биография",
+      "sectionIds": [
+        "biography"
+      ],
+      "categoryId": "main_menu",
+      "order": 1,
+      "includeNotes": false
+    },
+    {
+      "id": "attributes_page",
+      "title": "Атрибуты",
+      "sectionIds": [
+        "attributes"
+      ],
+      "categoryId": "attributes_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "talents_page",
+      "title": "Таланты",
+      "sectionIds": [
+        "talents"
+      ],
+      "categoryId": "abilities_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "skills_page",
+      "title": "Навыки",
+      "sectionIds": [
+        "skills"
+      ],
+      "categoryId": "abilities_menu",
+      "order": 1,
+      "includeNotes": false
+    },
+    {
+      "id": "knowledges_page",
+      "title": "Познания",
+      "sectionIds": [
+        "knowledges"
+      ],
+      "categoryId": "abilities_menu",
+      "order": 2,
+      "includeNotes": false
+    },
+    {
+      "id": "disciplines_page",
+      "title": "Изученные дисциплины",
+      "sectionIds": [
+        "learned_disciplines"
+      ],
+      "categoryId": "disciplines_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "paths_page",
+      "title": "Пути",
+      "sectionIds": [
+        "paths"
+      ],
+      "categoryId": "disciplines_menu",
+      "order": 1,
+      "includeNotes": false
+    },
+    {
+      "id": "rituals_page",
+      "title": "Ритуалы",
+      "sectionIds": [
+        "rituals"
+      ],
+      "categoryId": "disciplines_menu",
+      "order": 2,
+      "includeNotes": false
+    },
+    {
+      "id": "backgrounds_page",
+      "title": "Дополнения",
+      "sectionIds": [
+        "backgrounds"
+      ],
+      "categoryId": "advantages_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "merits_page",
+      "title": "Достоинства и недостатки",
+      "sectionIds": [
+        "merits_flaws"
+      ],
+      "categoryId": "advantages_menu",
+      "order": 1,
+      "includeNotes": false
+    },
+    {
+      "id": "virtues_page",
+      "title": "Добродетели",
+      "sectionIds": [
+        "virtues"
+      ],
+      "categoryId": "advantages_menu",
+      "order": 2,
+      "includeNotes": false
+    },
+    {
+      "id": "status_page",
+      "title": "Здоровье и ресурсы",
+      "sectionIds": [
+        "status"
+      ],
+      "categoryId": "state_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "experience_page",
+      "title": "Опыт",
+      "sectionIds": [
+        "experience"
+      ],
+      "categoryId": "state_menu",
+      "order": 1,
+      "includeNotes": false
+    },
+    {
+      "id": "possessions_page",
+      "title": "Имущество",
+      "sectionIds": [
+        "possessions"
+      ],
+      "categoryId": "inventory_menu",
+      "order": 0,
+      "includeNotes": false
+    },
+    {
+      "id": "notes_page",
+      "title": "Заметки",
+      "sectionIds": [],
+      "categoryId": "inventory_menu",
+      "order": 1,
+      "includeNotes": true
+    },
+    {
+      "id": "overview_page",
+      "title": "Обзор",
+      "sectionIds": [],
+      "categoryId": "main_menu",
+      "order": -1,
+      "template": "OVERVIEW"
+    },
+    {
+      "id": "dashboard_page",
+      "title": "Игровая панель",
+      "sectionIds": [],
+      "categoryId": "state_menu",
+      "order": 3,
+      "template": "DASHBOARD"
+    },
+    {
+      "id": "traits_page",
+      "title": "Характеристики",
+      "sectionIds": [],
+      "categoryId": "main_menu",
+      "order": -2
+    }
+  ],
+  "layout": {
+    "characterPanel": {
+      "subtitle": [
+        "clan",
+        "generation"
+      ],
+      "resources": [
+        "blood",
+        "willpower"
+      ]
+    },
+    "pages": [
+      {
+        "pageId": "overview_page",
+        "components": [
+          {
+            "id": "overview_resources",
+            "type": "GRID",
+            "label": "Ресурсы",
+            "children": [
+              {
+                "id": "overview_blood",
+                "type": "COUNTER",
+                "binding": "blood",
+                "operational": true
+              },
+              {
+                "id": "overview_willpower",
+                "type": "COUNTER",
+                "binding": "willpower",
+                "operational": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "dashboard_page",
+        "components": [
+          {
+            "id": "dashboard_resources",
+            "type": "GRID",
+            "label": "Ресурсы",
+            "children": [
+              {
+                "id": "dashboard_blood",
+                "type": "COUNTER",
+                "binding": "blood",
+                "operational": true
+              },
+              {
+                "id": "dashboard_willpower",
+                "type": "COUNTER",
+                "binding": "willpower",
+                "operational": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "attributes_page",
+        "components": [
+          {
+            "id": "attributes",
+            "type": "GRID",
+            "layout": {
+              "padding": 0,
+              "columns": 3
+            },
+            "children": [
+              {
+                "id": "attributes_physical",
+                "type": "SECTION",
+                "label": "Физические",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "attributes_physical_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_strength",
+                    "type": "RATING",
+                    "binding": "strength",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_dexterity",
+                    "type": "RATING",
+                    "binding": "dexterity",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_stamina",
+                    "type": "RATING",
+                    "binding": "stamina",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "attributes_social",
+                "type": "SECTION",
+                "label": "Социальные",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "attributes_social_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_charisma",
+                    "type": "RATING",
+                    "binding": "charisma",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_manipulation",
+                    "type": "RATING",
+                    "binding": "manipulation",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_appearance",
+                    "type": "RATING",
+                    "binding": "appearance",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "attributes_mental",
+                "type": "SECTION",
+                "label": "Ментальные",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "attributes_mental_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_perception",
+                    "type": "RATING",
+                    "binding": "perception",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_intelligence",
+                    "type": "RATING",
+                    "binding": "intelligence",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "attributes_wits",
+                    "type": "RATING",
+                    "binding": "wits",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "talents_page",
+        "components": [
+          {
+            "id": "page_talents_talents",
+            "type": "SECTION",
+            "label": "Таланты",
+            "layout": {
+              "padding": 0
+            },
+            "children": [
+              {
+                "id": "page_talents_talents_divider",
+                "type": "DIVIDER",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_alertness",
+                "type": "RATING",
+                "binding": "alertness",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_athletics",
+                "type": "RATING",
+                "binding": "athletics",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_awareness",
+                "type": "RATING",
+                "binding": "awareness",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_brawl",
+                "type": "RATING",
+                "binding": "brawl",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_empathy",
+                "type": "RATING",
+                "binding": "empathy",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_expression",
+                "type": "RATING",
+                "binding": "expression",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_intimidation",
+                "type": "RATING",
+                "binding": "intimidation",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_leadership",
+                "type": "RATING",
+                "binding": "leadership",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_streetwise",
+                "type": "RATING",
+                "binding": "streetwise",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_talents_subterfuge",
+                "type": "RATING",
+                "binding": "subterfuge",
+                "layout": {
+                  "padding": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "skills_page",
+        "components": [
+          {
+            "id": "page_skills_skills",
+            "type": "SECTION",
+            "label": "Навыки",
+            "layout": {
+              "padding": 0
+            },
+            "children": [
+              {
+                "id": "page_skills_skills_divider",
+                "type": "DIVIDER",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_animal_ken",
+                "type": "RATING",
+                "binding": "animal_ken",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_crafts",
+                "type": "RATING",
+                "binding": "crafts",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_drive",
+                "type": "RATING",
+                "binding": "drive",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_etiquette",
+                "type": "RATING",
+                "binding": "etiquette",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_firearms",
+                "type": "RATING",
+                "binding": "firearms",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_larceny",
+                "type": "RATING",
+                "binding": "larceny",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_melee",
+                "type": "RATING",
+                "binding": "melee",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_performance",
+                "type": "RATING",
+                "binding": "performance",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_stealth",
+                "type": "RATING",
+                "binding": "stealth",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_skills_survival",
+                "type": "RATING",
+                "binding": "survival",
+                "layout": {
+                  "padding": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "knowledges_page",
+        "components": [
+          {
+            "id": "page_knowledges_knowledges",
+            "type": "SECTION",
+            "label": "Познания",
+            "layout": {
+              "padding": 0
+            },
+            "children": [
+              {
+                "id": "page_knowledges_knowledges_divider",
+                "type": "DIVIDER",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_academics",
+                "type": "RATING",
+                "binding": "academics",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_computer",
+                "type": "RATING",
+                "binding": "computer",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_finance",
+                "type": "RATING",
+                "binding": "finance",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_investigation",
+                "type": "RATING",
+                "binding": "investigation",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_law",
+                "type": "RATING",
+                "binding": "law",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_medicine",
+                "type": "RATING",
+                "binding": "medicine",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_occult",
+                "type": "RATING",
+                "binding": "occult",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_politics",
+                "type": "RATING",
+                "binding": "politics",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_science",
+                "type": "RATING",
+                "binding": "science",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_knowledges_technology",
+                "type": "RATING",
+                "binding": "technology",
+                "layout": {
+                  "padding": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "virtues_page",
+        "components": [
+          {
+            "id": "page_virtues_virtues",
+            "type": "SECTION",
+            "label": "Добродетели",
+            "layout": {
+              "padding": 0
+            },
+            "children": [
+              {
+                "id": "page_virtues_virtues_divider",
+                "type": "DIVIDER",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_virtues_conscience",
+                "type": "RATING",
+                "binding": "conscience",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_virtues_self_control",
+                "type": "RATING",
+                "binding": "self_control",
+                "layout": {
+                  "padding": 0
+                }
+              },
+              {
+                "id": "page_virtues_courage",
+                "type": "RATING",
+                "binding": "courage",
+                "layout": {
+                  "padding": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "pageId": "traits_page",
+        "components": [
+          {
+            "id": "traits_attributes_title",
+            "type": "LABEL",
+            "label": "Атрибуты",
+            "layout": {
+              "padding": 0
+            }
+          },
+          {
+            "id": "traits_attributes",
+            "type": "GRID",
+            "layout": {
+              "padding": 0,
+              "columns": 3
+            },
+            "children": [
+              {
+                "id": "traits_attributes_physical",
+                "type": "SECTION",
+                "label": "Физические",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_attributes_physical_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_strength",
+                    "type": "RATING",
+                    "binding": "strength",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_dexterity",
+                    "type": "RATING",
+                    "binding": "dexterity",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_stamina",
+                    "type": "RATING",
+                    "binding": "stamina",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "traits_attributes_social",
+                "type": "SECTION",
+                "label": "Социальные",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_attributes_social_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_charisma",
+                    "type": "RATING",
+                    "binding": "charisma",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_manipulation",
+                    "type": "RATING",
+                    "binding": "manipulation",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_appearance",
+                    "type": "RATING",
+                    "binding": "appearance",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "traits_attributes_mental",
+                "type": "SECTION",
+                "label": "Ментальные",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_attributes_mental_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_perception",
+                    "type": "RATING",
+                    "binding": "perception",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_intelligence",
+                    "type": "RATING",
+                    "binding": "intelligence",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_attributes_wits",
+                    "type": "RATING",
+                    "binding": "wits",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "traits_abilities_title",
+            "type": "LABEL",
+            "label": "Способности",
+            "layout": {
+              "padding": 0
+            }
+          },
+          {
+            "id": "traits_abilities",
+            "type": "GRID",
+            "layout": {
+              "padding": 0,
+              "columns": 3
+            },
+            "children": [
+              {
+                "id": "traits_abilities_talents",
+                "type": "SECTION",
+                "label": "Таланты",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_abilities_talents_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_alertness",
+                    "type": "RATING",
+                    "binding": "alertness",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_athletics",
+                    "type": "RATING",
+                    "binding": "athletics",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_awareness",
+                    "type": "RATING",
+                    "binding": "awareness",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_brawl",
+                    "type": "RATING",
+                    "binding": "brawl",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_empathy",
+                    "type": "RATING",
+                    "binding": "empathy",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_expression",
+                    "type": "RATING",
+                    "binding": "expression",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_intimidation",
+                    "type": "RATING",
+                    "binding": "intimidation",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_leadership",
+                    "type": "RATING",
+                    "binding": "leadership",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_streetwise",
+                    "type": "RATING",
+                    "binding": "streetwise",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_subterfuge",
+                    "type": "RATING",
+                    "binding": "subterfuge",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "traits_abilities_skills",
+                "type": "SECTION",
+                "label": "Навыки",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_abilities_skills_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_animal_ken",
+                    "type": "RATING",
+                    "binding": "animal_ken",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_crafts",
+                    "type": "RATING",
+                    "binding": "crafts",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_drive",
+                    "type": "RATING",
+                    "binding": "drive",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_etiquette",
+                    "type": "RATING",
+                    "binding": "etiquette",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_firearms",
+                    "type": "RATING",
+                    "binding": "firearms",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_larceny",
+                    "type": "RATING",
+                    "binding": "larceny",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_melee",
+                    "type": "RATING",
+                    "binding": "melee",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_performance",
+                    "type": "RATING",
+                    "binding": "performance",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_stealth",
+                    "type": "RATING",
+                    "binding": "stealth",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_survival",
+                    "type": "RATING",
+                    "binding": "survival",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "traits_abilities_knowledges",
+                "type": "SECTION",
+                "label": "Познания",
+                "layout": {
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "id": "traits_abilities_knowledges_divider",
+                    "type": "DIVIDER",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_academics",
+                    "type": "RATING",
+                    "binding": "academics",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_computer",
+                    "type": "RATING",
+                    "binding": "computer",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_finance",
+                    "type": "RATING",
+                    "binding": "finance",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_investigation",
+                    "type": "RATING",
+                    "binding": "investigation",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_law",
+                    "type": "RATING",
+                    "binding": "law",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_medicine",
+                    "type": "RATING",
+                    "binding": "medicine",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_occult",
+                    "type": "RATING",
+                    "binding": "occult",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_politics",
+                    "type": "RATING",
+                    "binding": "politics",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_science",
+                    "type": "RATING",
+                    "binding": "science",
+                    "layout": {
+                      "padding": 0
+                    }
+                  },
+                  {
+                    "id": "traits_abilities_technology",
+                    "type": "RATING",
+                    "binding": "technology",
+                    "layout": {
+                      "padding": 0
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "menuCategories": [
+    {
+      "id": "main_menu",
+      "title": "Основное",
+      "order": 0
+    },
+    {
+      "id": "attributes_menu",
+      "title": "Атрибуты",
+      "order": 1
+    },
+    {
+      "id": "abilities_menu",
+      "title": "Способности",
+      "order": 2
+    },
+    {
+      "id": "disciplines_menu",
+      "title": "Дисциплины",
+      "order": 3
+    },
+    {
+      "id": "advantages_menu",
+      "title": "Преимущества",
+      "order": 4
+    },
+    {
+      "id": "state_menu",
+      "title": "Состояние",
+      "order": 5
+    },
+    {
+      "id": "inventory_menu",
+      "title": "Имущество и заметки",
+      "order": 6
+    }
+  ],
+  "startPageId": "traits_page"
+}
