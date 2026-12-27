@@ -71,3 +71,17 @@ compose.resources {
     packageOfResClass = "app.charlist.resources"
     publicResClass = true
 }
+
+// Host SQLite exports the packages consumed by the device tests. Kept in build/, never user data.
+tasks.register<JavaExec>("prepareAndroidTransferFixtures") {
+    dependsOn("desktopTestClasses")
+    classpath = tasks.named<Test>("desktopTest").get().classpath
+    mainClass.set("app.charlist.AndroidTransferFixtures")
+    args("prepare", rootProject.layout.buildDirectory.dir("android-transfer").get().asFile.absolutePath)
+}
+tasks.register<JavaExec>("verifyAndroidTransfer") {
+    dependsOn("desktopTestClasses")
+    classpath = tasks.named<Test>("desktopTest").get().classpath
+    mainClass.set("app.charlist.AndroidTransferFixtures")
+    args("verify", rootProject.layout.buildDirectory.dir("android-transfer").get().asFile.absolutePath)
+}
