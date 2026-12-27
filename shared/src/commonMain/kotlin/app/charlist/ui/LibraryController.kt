@@ -46,6 +46,7 @@ class LibraryController(
     var searchExpanded by mutableStateOf(false); private set
     var detailField by mutableStateOf<String?>(null)
     var revealedComponents by mutableStateOf<Set<String>>(emptySet()); private set
+    var revealedEntry by mutableStateOf<ElementAddress?>(null); private set
     private var contextOwner: String? = null
     private var highlightJob: Job? = null
     private var importBytes: ByteArray? = null
@@ -111,7 +112,7 @@ class LibraryController(
         val preset = currentPreset()
         sheetSettings = if (state == null || preset == null) SheetPreferences() else
             (pendingSheets[state.id] ?: io { repository.sheetPreference(state, preset) }).normalized(preset)
-        if (contextOwner != state?.id) { contextOwner = state?.id; rollFields = emptyList(); rollModifier = 0.0; lastRollDetail = state?.journal?.lastOrNull { it.kind == "roll" }?.detail; detailField = null }
+        if (contextOwner != state?.id) { contextOwner = state?.id; revealedEntry = null; revealedComponents = emptySet(); rollFields = emptyList(); rollModifier = 0.0; lastRollDetail = state?.journal?.lastOrNull { it.kind == "roll" }?.detail; detailField = null }
     }
     fun availablePages(): List<PageDefinition> {
         val preset = currentPreset() ?: return emptyList()
@@ -135,6 +136,7 @@ class LibraryController(
         if (availablePages().none { it.id == id }) return
         jump = null
         revealedComponents = emptySet()
+        revealedEntry = null
         configureSheet(sheetSettings.copy(lastPageId = id))
     }
     fun rememberScroll(characterId: String, pageId: String, position: ScrollPosition) {
@@ -289,10 +291,10 @@ class LibraryController(
         loadSheetSettings()
         var resolvedAddress = address
         revealedComponents = emptySet()
+        revealedEntry = null
         address?.let { target ->
-            val resolved = target.componentId?.let { NavigationEngine.component(preset, sheetSettings.userPages, it) }
-                ?: NavigationEngine.field(preset, sheetSettings.userPages, target.fieldId, sheetSettings.lastPageId)
-            val page = availablePages().find { it.id == target.pageId } ?: resolved?.let { found -> availablePages().find { it.id == found.pageId } }
+            val resolved = NavigationEngine.target(preset, sheetSettings.userPages, target, sheetSettings.lastPageId)
+            val page = resolved?.let { found -> availablePages().find { it.id == found.pageId } }
             val section = preset.sections.find { it.fields.any { field -> field.id == target.fieldId } }
             revealedComponents = resolved?.ancestors.orEmpty().toSet() + listOfNotNull(resolved?.componentId, "field.${target.fieldId}")
             if (page != null) configureSheet(sheetSettings.copy(lastPageId = page.id,
@@ -300,7 +302,8 @@ class LibraryController(
                 collapsedSections = sheetSettings.collapsedSections - setOfNotNull(section?.id),
                 collapsedComponents = sheetSettings.collapsedComponents - resolved?.ancestors.orEmpty().toSet(),
                 activeTabs = sheetSettings.activeTabs + resolved?.tabs.orEmpty()))
-            resolvedAddress = target.copy(pageId = page?.id, componentId = target.componentId ?: resolved?.componentId)
+            resolvedAddress = target.copy(pageId = page?.id, componentId = resolved?.componentId)
+            revealedEntry = resolvedAddress?.takeIf { it.entryId != null }
         }
         jump = resolvedAddress
         navigationVersion++
@@ -375,7 +378,7 @@ class LibraryController(
         }
     }
     fun navigate(result: SearchResult) {
-        val address = result.document.address
+        val address = result.path?.address ?: result.document.address
         address.characterId?.let { select(it, address) }
     }
     fun exportCharacter() = operation {

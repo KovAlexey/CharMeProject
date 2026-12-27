@@ -3,6 +3,7 @@
 package app.charlist.ui
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -143,7 +145,10 @@ import kotlinx.coroutines.launch
     val state = controller.current ?: return
     val settings = controller.sheetSettings
     val scroll = rememberScrollState(settings.scrollPositions[page.id]?.offset ?: 0)
+    val viewport = remember(scroll) { SheetViewport(scroll) }
     LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { controller.rememberScroll(state.id, page.id, ScrollPosition(offset = it)) } }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { viewport.coordinates = it }.clipToBounds()) {
+    CompositionLocalProvider(LocalSheetViewport provides viewport) {
     Column(Modifier.fillMaxSize().verticalScroll(scroll).testTag("sheet-content"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (page.template == PageTemplate.SHEET) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(state.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -172,7 +177,14 @@ import kotlinx.coroutines.launch
             Text("История действий", style = MaterialTheme.typography.titleMedium)
             state.journal.takeLast(10).reversed().forEach { Text("${it.title}\n${it.detail}") }
         }
-        if (page.includeNotes) OutlinedTextField(state.notes, { controller.edit(controller.current!!.copy(notes = it)) }, label = { Text("Заметки персонажа") },
-            enabled = settings.mode == InterfaceMode.EDIT && !controller.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp))
+        if (page.includeNotes) {
+            val highlighted = controller.jump?.fieldId == "__notes"
+            OutlinedTextField(state.notes, { controller.edit(controller.current!!.copy(notes = it)) }, label = { Text("Заметки персонажа") },
+                enabled = settings.mode == InterfaceMode.EDIT && !controller.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
+                    .testTag("sheet-notes").searchTarget(controller, highlighted)
+                    .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent))
+        }
+    }
+    }
     }
 }

@@ -168,4 +168,50 @@ class RpgUiInstrumentedTest {
             remove(controller(), id)
         }
     }
+
+    @Test fun searchScrollsToTheExactFilteredEntryAndThenToNotes() {
+        val c = controller()
+        compose.waitUntil(15000) { c.presets.isNotEmpty() && !c.busy }
+        val base = instrumentation.context.assets.open("expedition-ui.json").bufferedReader().use { AppJson.decodeFromString<PresetDefinition>(it.readText()) }
+        val preset = base.copy(id = "search-navigation-android", layout = base.layout!!.copy(pages = base.layout!!.pages.map { page ->
+            if (page.pageId != "inventory-page") page else page.copy(components = listOf(
+                LayoutComponent("inventory-hidden", ComponentType.EXPANDABLE_SECTION, label = "Опись", children = listOf(
+                    LayoutComponent("items-target", ComponentType.DATA_TABLE, binding = "items", filter = "weight > 0", sort = "title"),
+                    LayoutComponent("items-mirror", ComponentType.LIST, binding = "items", filter = "0")))
+            ))
+        }))
+        compose.runOnIdle { c.install(preset); c.create(preset, "Поиск Android") }
+        compose.waitUntil(10000) { c.current?.presetId == preset.id && !c.busy }
+        val id = c.current!!.id
+        try {
+            compose.runOnIdle {
+                val entries = (0 until 20).map { ListEntry("entry_$it", "Груз ${it.toString().padStart(2, '0')}", values = mapOf("weight" to FieldValue(number = 1.0))) } +
+                    ListEntry("target", "Искомый груз", values = mapOf("weight" to FieldValue(number = 0.0)))
+                c.edit(c.current!!.copy(values = c.current!!.values + ("items" to FieldValue(entries = entries)), notes = "Секретная заметка"))
+                c.configureSheet(c.sheetSettings.copy(panelMode = CharacterPanelMode.MINIMAL, collapsedComponents = setOf("inventory-hidden"),
+                    overrides = mapOf("items-target" to ComponentOverride(hidden = true))))
+                c.showPage("stats-page")
+            }
+            fun choose(query: String) {
+                compose.onNodeWithTag("open-search").performClick()
+                compose.onNodeWithTag("global-search").performTextInput(query)
+                compose.onNodeWithTag("global-search").performImeAction()
+                compose.waitUntil(10000) { !c.searching && c.searchResponse.results.size == 1 }
+                val result = c.searchResponse.results.single()
+                compose.onNodeWithTag("search-path:${result.document.id}", useUnmergedTree = true).assertTextContains("Рюкзак", substring = true)
+                compose.onNodeWithTag("search-result:${result.document.id}").performScrollTo().performClick()
+                compose.waitUntil(10000) { !c.busy && c.currentPage()?.id == "inventory-page" }
+            }
+            choose("Искомый груз")
+            compose.onNodeWithTag("entry:items-target:target").assertIsDisplayed().assertIsSelected()
+            compose.onNode(hasText("Искомый груз") and hasAnyAncestor(hasTestTag("entry:items-target:target")), useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("entry:items-mirror:target").assertDoesNotExist()
+            assertTrue(c.sheetSettings.overrides.getValue("items-target").hidden == true)
+            compose.runOnIdle { c.showPage("stats-page"); c.configureSheet(c.sheetSettings.copy(overrides = emptyMap())) }
+            choose("Секретная заметка")
+            compose.onNodeWithTag("sheet-notes").assertIsDisplayed().assertIsSelected()
+            compose.onNodeWithTag("entry:items-target:target").assertDoesNotExist()
+            assertEquals(preset, c.currentPreset())
+        } finally { remove(c, id) }
+    }
 }

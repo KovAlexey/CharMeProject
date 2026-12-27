@@ -7,6 +7,7 @@ import app.charlist.engine.RuleEngine
 import app.charlist.model.*
 import app.charlist.platform.JvmZipCodec
 import app.charlist.search.ElementAddress
+import app.charlist.search.SearchRequest
 import app.charlist.ui.*
 import kotlinx.coroutines.*
 import java.util.UUID
@@ -58,6 +59,45 @@ class RpgControllerTest {
             c.showPage("game")
             c.select(c.current!!.id, ElementAddress(c.current!!.id, "energy")).join()
             assertEquals("game", c.currentPage()!!.id)
+        }
+    }
+
+    @Test fun searchPathsIdentifySameNamesAndOpenCollapsedV20ContentInTheCorrectCharacter() = runBlocking {
+        test { c, repository, _ ->
+            val preset = builtInV20()
+            c.install(preset).join()
+            val entries = listOf(ListEntry("entry_a", "Тауматургия", "Первая запись"), ListEntry("entry_b", "Тауматургия", "Вторая запись"))
+            c.create(preset, "Одинаковое имя", mapOf("disciplines" to FieldValue(entries = entries),
+                "occult" to FieldValue(number = 2.0, description = "Тауматургические записи"))).join()
+            val first = c.current!!.id
+            c.showPage("skills_page")
+            c.configureSheet(c.sheetSettings.copy(collapsedCategories = setOf("disciplines_menu"), collapsedSections = setOf("learned_disciplines")))
+            c.create(preset, "Одинаковое имя", mapOf("disciplines" to FieldValue(entries = entries.take(1)))).join()
+            val matches = repository.search(SearchRequest("таум"))
+            assertEquals(4, matches.total)
+            assertEquals(4, matches.results.map { it.path!!.text }.distinct().size)
+            val selected = matches.results.single { it.document.address.characterId == first && it.document.address.entryId == "entry_b" }
+            assertEquals("disciplines_page", selected.path!!.address.pageId)
+            assertTrue(selected.path!!.owner.contains(first))
+            assertTrue(selected.path!!.element.contains("entry_b"))
+            c.navigate(selected)
+            c.saveNow().join()
+            assertEquals(first, c.current!!.id)
+            assertEquals("disciplines_page", c.currentPage()!!.id)
+            assertFalse("disciplines_menu" in c.sheetSettings.collapsedCategories)
+            assertFalse("learned_disciplines" in c.sheetSettings.collapsedSections)
+            assertEquals("entry_b", c.jump!!.entryId)
+            assertEquals("entry_b", c.revealedEntry!!.entryId)
+            c.configureSearch(c.searchSettings.copy(descriptions = false))
+            c.saveNow().join()
+            assertEquals(2, repository.search(SearchRequest("таум", first)).total)
+            c.configureSearch(c.searchSettings.copy(catalog = true))
+            c.saveNow().join()
+            val withCatalog = repository.search(SearchRequest("таум", first))
+            assertEquals(3, withCatalog.total)
+            assertEquals(1, withCatalog.results.count { it.document.catalog })
+            c.showPage("skills_page")
+            assertNull(c.revealedEntry)
         }
     }
     @Test fun playModeProtectsConstantFieldsWhileResourcesRemainEditable() = runBlocking {

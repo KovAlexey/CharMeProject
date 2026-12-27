@@ -96,18 +96,26 @@ object BindingEngine {
 
 data class LayoutTarget(val pageId: String, val componentId: String? = null, val ancestors: List<String> = emptyList(), val tabs: Map<String, String> = emptyMap())
 object NavigationEngine {
-    fun field(preset: PresetDefinition, pages: List<UserPage>, fieldId: String, currentPageId: String?): LayoutTarget? {
+    fun target(preset: PresetDefinition, pages: List<UserPage>, address: app.charlist.search.ElementAddress, preferredPageId: String? = null): LayoutTarget? =
+        address.componentId?.let { component(preset, pages, it) }
+            ?: field(preset, pages, address.fieldId, address.pageId ?: preferredPageId, address.entryId != null)
+            ?: address.pageId?.takeIf { id -> (preset.sheetPages() + pages.map { it.page }).any { it.id == id } }?.let { LayoutTarget(it) }
+
+    fun field(preset: PresetDefinition, pages: List<UserPage>, fieldId: String, currentPageId: String?, entryOnly: Boolean = false): LayoutTarget? {
         val targets = mutableListOf<LayoutTarget>()
         fun visit(pageId: String, nodes: List<LayoutComponent>, ancestors: List<String>, tabs: Map<String, String>) {
             nodes.forEach { node ->
-                if (node.binding == fieldId || node.dataSource == fieldId) targets += LayoutTarget(pageId, node.id, ancestors, tabs)
+                if ((node.binding == fieldId || node.dataSource == fieldId) && (!entryOnly || node.type in ComponentRegistry.collections))
+                    targets += LayoutTarget(pageId, node.id, ancestors, tabs)
                 node.children.forEach { child -> visit(pageId, listOf(child), ancestors + node.id,
                     if (node.type == ComponentType.TABS) tabs + (node.id to child.id) else tabs) }
             }
         }
         preset.layout?.pages?.forEach { visit(it.pageId, it.components, emptyList(), emptyMap()) }
         pages.forEach { visit(it.page.id, it.components, emptyList(), emptyMap()) }
-        preset.pageForField(fieldId)?.let { targets += LayoutTarget(it.id) }
+        preset.pageForField(fieldId)?.let { page ->
+            if (fieldId == "__notes" || preset.components(page.id) == null && pages.none { it.page.id == page.id }) targets += LayoutTarget(page.id)
+        }
         return targets.find { it.pageId == currentPageId } ?: preset.pageForField(fieldId)?.let { primary -> targets.find { it.pageId == primary.id } } ?: targets.firstOrNull()
     }
     fun component(preset: PresetDefinition, pages: List<UserPage>, id: String): LayoutTarget? {

@@ -155,6 +155,61 @@ class RpgUiTest {
         assertEquals(3.0, c.current!!.values.getValue("strength").number)
         assertNull(c.error)
     }
+
+    @Test fun searchRevealsFilteredEntryAndScrollsToNotesWithoutChangingThePreset() {
+        val c = start(compact = true)
+        val base = example
+        val preset = base.copy(id = "search-navigation-ui", layout = base.layout!!.copy(pages = base.layout!!.pages.map { page ->
+            if (page.pageId != "inventory-page") page else page.copy(components = listOf(
+                LayoutComponent("inventory-hidden", ComponentType.EXPANDABLE_SECTION, label = "Опись", children = listOf(
+                    LayoutComponent("items-target", ComponentType.DATA_TABLE, binding = "items", filter = "weight > 0", sort = "title"),
+                    LayoutComponent("items-mirror", ComponentType.LIST, binding = "items", filter = "0")))
+            ))
+        }))
+        compose.runOnIdle { c.install(preset); c.create(preset, "Проводник") }
+        compose.waitUntil(10000) { c.current?.presetId == preset.id && !c.busy }
+        compose.runOnIdle {
+            val entries = (0 until 25).map { ListEntry("entry_$it", "Груз ${it.toString().padStart(2, '0')}", values = mapOf("weight" to FieldValue(number = 1.0))) } +
+                ListEntry("target", "Искомый груз", values = mapOf("weight" to FieldValue(number = 0.0)))
+            c.edit(c.current!!.copy(values = c.current!!.values + ("items" to FieldValue(entries = entries)), notes = "Секретная заметка"))
+            c.configureSheet(c.sheetSettings.copy(panelMode = CharacterPanelMode.MINIMAL, collapsedComponents = setOf("inventory-hidden"),
+                overrides = mapOf("items-target" to ComponentOverride(hidden = true))))
+            c.showPage("stats-page")
+        }
+        compose.onNodeWithTag("open-search").performClick()
+        compose.onNodeWithTag("global-search").performTextInput("Искомый груз")
+        compose.waitUntil(10000) { !c.searching && c.searchResponse.results.size == 1 }
+        val result = c.searchResponse.results.single()
+        compose.onNodeWithTag("search-path:${result.document.id}", useUnmergedTree = true).assertTextContains("Рюкзак", substring = true)
+        compose.onNodeWithTag("search-result:${result.document.id}").performClick()
+        compose.waitUntil(10000) { !c.busy && c.currentPage()?.id == "inventory-page" }
+        screenshot("search-list-entry.png")
+        compose.onNodeWithTag("entry:items-target:target").assertIsDisplayed().assertIsSelected()
+        compose.onNode(hasText("Искомый груз") and hasAnyAncestor(hasTestTag("entry:items-target:target")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("entry:items-mirror:target").assertDoesNotExist()
+        assertTrue(c.sheetSettings.overrides.getValue("items-target").hidden == true)
+        assertFalse("inventory-hidden" in c.sheetSettings.collapsedComponents)
+        compose.runOnIdle { c.showPage("stats-page"); c.configureSheet(c.sheetSettings.copy(overrides = emptyMap())) }
+        compose.onNodeWithTag("open-search").performClick()
+        compose.onNodeWithTag("global-search").performTextInput("Секретная заметка")
+        compose.waitUntil(10000) { !c.searching && c.searchResponse.results.size == 1 }
+        val note = c.searchResponse.results.single()
+        compose.onNodeWithTag("search-result:${note.document.id}").performClick()
+        compose.waitUntil(10000) { !c.busy && c.currentPage()?.id == "inventory-page" }
+        compose.onNodeWithTag("sheet-notes").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("entry:items-target:target").assertDoesNotExist()
+        assertEquals(preset, c.currentPreset())
+        assertNull(c.error)
+    }
+
+    @Test fun exactComponentTargetHighlightsOnlyOneOfTheRepeatedBindings() {
+        val c = start(); create(c)
+        compose.runOnIdle { c.select(c.current!!.id, app.charlist.search.ElementAddress(c.current!!.id, "energy", pageId = "overview", componentId = "energy-progress")) }
+        compose.waitUntil(10000) { !c.busy && c.jump?.componentId == "energy-progress" }
+        compose.onNodeWithTag("component:energy-progress").assertIsSelected()
+        compose.onNodeWithTag("component:energy-counter").assertIsNotSelected()
+        assertNull(c.error)
+    }
     @Test fun customVisibilityThemeAndPagesDoNotModifyThePreset() {
         val c = start(); create(c)
         val original = c.currentPreset()!!

@@ -41,7 +41,26 @@ data class SearchRequest(
     internal val normalizedQuery = normalizeSearch(query)
     internal val tokens = normalizedQuery.split(' ').filter(String::isNotEmpty).distinct()
 }
-data class SearchResult(val document: SearchDocument, val snippet: String, val matchedIn: String, val score: Int)
+data class SearchPath(val address: ElementAddress, val owner: String, val page: String?, val section: String, val element: String) {
+    val groupText get() = listOfNotNull(owner, page, section).joinToString(" → ")
+    val text get() = "$groupText → $element"
+}
+
+fun searchPath(document: SearchDocument, preset: PresetDefinition, userPages: List<UserPage> = emptyList(),
+    ambiguousOwner: Boolean = false, ambiguousEntry: Boolean = false): SearchPath {
+    val pages = preset.sheetPages() + userPages.map { it.page }
+    val target = NavigationEngine.target(preset, userPages, document.address)
+    val page = pages.find { it.id == target?.pageId }
+    val pageLabel = page?.let { p -> if (pages.count { normalizeSearch(it.title) == normalizeSearch(p.title) } > 1) "${p.title} [${p.id}]" else p.title }
+    val sectionLabel = if (preset.sections.count { normalizeSearch(it.title) == normalizeSearch(document.sectionTitle) } > 1)
+        "${document.sectionTitle} [${document.sectionId}]" else document.sectionTitle
+    val owner = if (document.catalog) "Справочник · ${document.presetName} · v${document.presetVersion}"
+        else document.characterName + if (ambiguousOwner) " [${document.address.characterId}]" else ""
+    val element = document.title + if (ambiguousEntry) " [${document.address.entryId}]" else ""
+    return SearchPath(document.address.copy(pageId = target?.pageId, componentId = target?.componentId), owner, pageLabel, sectionLabel, element)
+}
+
+data class SearchResult(val document: SearchDocument, val snippet: String, val matchedIn: String, val score: Int, val path: SearchPath? = null)
 data class SearchResponse(val results: List<SearchResult>, val total: Int)
 
 object SearchIndex {

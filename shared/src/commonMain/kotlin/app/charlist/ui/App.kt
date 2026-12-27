@@ -258,19 +258,20 @@ fun CharListApp(controller: LibraryController) {
             if (!controller.searching && controller.searchResponse.results.isEmpty()) item { Text("Совпадений нет. Проверьте область поиска и включённые разделы.", Modifier.padding(16.dp)) }
             val groups = controller.searchResponse.results.groupBy { result ->
                 val d = result.document
-                Triple(d.catalog, d.address.characterId ?: "${d.presetId}:${d.presetVersion}", d.sectionId)
+                listOf(d.catalog.toString(), d.address.characterId ?: "${d.presetId}:${d.presetVersion}", result.path?.address?.pageId.orEmpty(), d.sectionId)
             }
             groups.forEach { (group, results) ->
                 val d = results.first().document
                 val preset = controller.presets.find { it.id == d.presetId && it.version == d.presetVersion }
                 val page = preset?.sheetPages()?.find { it.id == d.address.pageId }?.title ?: preset?.pageForField(d.address.fieldId)?.title
                 val path = listOfNotNull(page, d.sectionTitle).distinct().joinToString(" / ")
-                val title = if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / $path" else "${d.characterName} / $path"
-                item(key = "search-group:${group.first}:${group.second}:${group.third}") { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
+                val title = results.first().path?.groupText ?: if (d.catalog) "Справочник · ${d.presetName} · v${d.presetVersion} / $path" else "${d.characterName} / $path"
+                item(key = "search-group:" + group.joinToString("") { "${it.length}:$it" }) { Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary) }
                 items(results, key = { it.document.id }) { result ->
                     Card(onClick = { if (result.document.catalog) catalogDetail = result.document else navigate(result) }, modifier = Modifier.fillMaxWidth().testTag("search-result:${result.document.id}")) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             HighlightedText(result.document.title, controller.query, true)
+                            result.path?.let { Text(it.text, Modifier.testTag("search-path:${result.document.id}"), style = MaterialTheme.typography.labelSmall) }
                             if (result.snippet != result.document.title) HighlightedText(result.snippet, controller.query)
                             Text(result.matchedIn, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                         }
@@ -403,7 +404,7 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
                 }
             } else {
                 val highlighted = controller.jump?.let { it.fieldId == field.id && it.entryId == part.entry?.id } == true
-                Card(Modifier.weight(1f).testTag("field:${field.id}:${part.entry?.id.orEmpty()}"), colors = CardDefaults.cardColors(containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+                Card(Modifier.weight(1f).testTag("field:${field.id}:${part.entry?.id.orEmpty()}").semantics { selected = highlighted }, colors = CardDefaults.cardColors(containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(if (settings.compact) 8.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (settings.compact) 4.dp else 6.dp)) {
                         if (part.entry == null) FlowRow {
                             TextButton(onClick = { controller.detailField = field.id }) { Text("Подробнее") }
@@ -447,7 +448,12 @@ private fun sheetRows(parts: List<SheetPart>, columns: Boolean): List<List<Sheet
             }
             } }
         }
-        if (page.includeNotes) item { OutlinedTextField(state.notes, { controller.edit(state.copy(notes = it)) }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT, label = { Text("Заметки персонажа") }, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)) }
+        if (page.includeNotes) item {
+            val highlighted = controller.jump?.fieldId == "__notes"
+            OutlinedTextField(state.notes, { controller.edit(state.copy(notes = it)) }, enabled = !controller.busy && settings.mode == InterfaceMode.EDIT,
+                label = { Text("Заметки персонажа") }, modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).testTag("sheet-notes")
+                    .semantics { selected = highlighted }.background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent))
+        }
         if (page.includeNotes && state.journal.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Журнал действий", style = MaterialTheme.typography.titleLarge)

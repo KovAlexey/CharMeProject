@@ -91,17 +91,17 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
         val settings = presets.mapValues { (_, preset) ->
             if (global != null) global.forLibraryPreset(preset) else (request.settings ?: preference(preset)).forPreset(preset)
         }
-        val personal = if (current != null) {
-            val preset = presets.getValue(current.presetId to current.presetVersion)
-            SearchIndex.personal(preset, current, sheetPreference(current, preset))
+        val personalSettings = if (current != null) {
+            mapOf(current.id to sheetPreference(current, presets.getValue(current.presetId to current.presetVersion)))
         } else q.allPreferences().executeAsList().asSequence().filter { it.key.startsWith("sheet:") }
             .map { it.key.removePrefix("sheet:") to AppJson.decodeFromString<SheetPreferences>(it.value_) }
             .filter { (_, settings) -> settings.userPages.isNotEmpty() || settings.savedRolls.isNotEmpty() }
-            .flatMap { (owner, settings) ->
-                val state = q.getCharacter(owner).executeAsOneOrNull()?.let { AppJson.decodeFromString<CharacterState>(it.state) }
+            .toMap()
+        val personal = personalSettings.flatMap { (owner, preferences) ->
+                val state = current?.takeIf { it.id == owner } ?: q.getCharacter(owner).executeAsOneOrNull()?.let { AppJson.decodeFromString<CharacterState>(it.state) }
                 val preset = state?.let { presets[it.presetId to it.presetVersion] }
-                if (state == null || preset == null) emptySequence() else SearchIndex.personal(preset, state, settings.normalized(preset)).asSequence()
-            }.toList()
+                if (state == null || preset == null) emptyList() else SearchIndex.personal(preset, state, preferences.normalized(preset))
+            }
         val matches = (q.searchCandidates(likePattern(tokens.first()), request.characterId).executeAsList().map { json ->
             AppJson.decodeFromString<SearchDocument>(json)
         } + personal).mapNotNull { doc ->
@@ -110,7 +110,17 @@ class LibraryRepository(val database: CharListDatabase, private val newId: () ->
             SearchIndex.match(doc, request, resolved)
         }.sortedWith(compareBy<SearchResult>({ it.document.catalog }, { normalizeSearch(it.document.characterName) },
             { it.document.address.characterId.orEmpty() }, { it.document.sectionTitle }, { it.score }, { normalizeSearch(it.document.title) }, { it.document.id }))
-        return SearchResponse(matches.drop(request.offset.coerceAtLeast(0)).take(request.limit.coerceIn(1, 1000)), matches.size)
+        val ambiguousOwners = matches.filterNot { it.document.catalog }.groupBy { normalizeSearch(it.document.characterName) }
+            .filterValues { results -> results.map { it.document.address.characterId }.distinct().size > 1 }.keys
+        fun entryKey(doc: SearchDocument) = listOf(doc.catalog.toString(), doc.address.characterId ?: "${doc.presetId}:${doc.presetVersion}", doc.address.fieldId, normalizeSearch(doc.title))
+        val ambiguousEntries = matches.filter { it.document.address.entryId != null }.groupBy { entryKey(it.document) }
+            .filterValues { results -> results.map { it.document.address.entryId }.distinct().size > 1 }.keys
+        val page = matches.drop(request.offset.coerceAtLeast(0)).take(request.limit.coerceIn(1, 1000)).map { result ->
+            val doc = result.document
+            result.copy(path = searchPath(doc, presets.getValue(doc.presetId to doc.presetVersion), personalSettings[doc.address.characterId]?.userPages.orEmpty(),
+                normalizeSearch(doc.characterName) in ambiguousOwners, entryKey(doc) in ambiguousEntries))
+        }
+        return SearchResponse(page, matches.size)
     }
     fun rebuildIndex() = database.transaction {
         q.clearDocuments()

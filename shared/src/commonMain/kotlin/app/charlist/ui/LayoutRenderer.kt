@@ -5,8 +5,6 @@ package app.charlist.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -54,9 +52,7 @@ import kotlin.io.encoding.Base64
     val children = node.children.withIndex().sortedBy { overrides[it.value.id]?.order ?: it.index }.map { it.value }
         .filter { (overrides[it.id]?.hidden != true || it.id in controller.revealedComponents) && BindingEngine.condition(it.visibleWhen, preset, state) }
     var menu by remember { mutableStateOf(false) }
-    val highlighted = controller.jump?.let { it.componentId == node.id || it.fieldId == field?.id } == true
-    val bringIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(controller.navigationVersion, highlighted) { if (highlighted) bringIntoView.bringIntoView() }
+    val highlighted = controller.jump?.let { it.entryId == null && if (it.componentId != null) it.componentId == node.id else it.fieldId == field?.id } == true
     val size = node.layout
     Column(Modifier.widthIn(min = size.minWidth.dp, max = size.maxWidth?.dp ?: Dp.Infinity).fillMaxWidth()
         .heightIn(min = size.minHeight.dp).background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
@@ -64,7 +60,7 @@ import kotlin.io.encoding.Base64
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) menu = true
         } } }
-        .padding(size.padding.dp).bringIntoViewRequester(bringIntoView).testTag("component:${node.id}")) {
+        .padding(size.padding.dp).testTag("component:${node.id}").searchTarget(controller, highlighted)) {
         if (settings.mode == InterfaceMode.CUSTOMIZE) Row {
             Text(label.ifBlank { node.type.name }, Modifier.weight(1f))
             if (node.movable) {
@@ -182,7 +178,8 @@ import kotlin.io.encoding.Base64
     var open by remember { mutableStateOf(false) }
     val preset = controller.currentPreset()!!
     val state = controller.current!!
-    var entries = value.entries.orEmpty().filter { entry -> node.filter == null || runCatching { BindingEngine.expression(node.filter, preset, state, entry) != 0.0 }.getOrDefault(false) }
+    val revealed = controller.revealedEntry?.takeIf { it.fieldId == field.id && (it.componentId == null || it.componentId == node.id) }?.entryId
+    var entries = value.entries.orEmpty().filter { entry -> entry.id == revealed || node.filter == null || runCatching { BindingEngine.expression(node.filter, preset, state, entry) != 0.0 }.getOrDefault(false) }
     node.sort?.let { sort ->
         val key = sort.removePrefix("-")
         entries = if (field.children.find { it.id == key }?.type in setOf(FieldType.INTEGER, FieldType.DECIMAL)) entries.sortedBy { it.values[key]?.number ?: 0.0 }
@@ -194,7 +191,10 @@ import kotlin.io.encoding.Base64
         field.children.forEach { Text(it.label, Modifier.weight(1f), fontWeight = FontWeight.Bold) }
         Spacer(Modifier.width(72.dp))
     }
-    entries.forEach { entry -> Card(Modifier.fillMaxWidth().testTag("entry:${entry.id}")) {
+    entries.forEach { entry -> key(entry.id) {
+        val highlighted = controller.jump?.let { it.entryId == entry.id && it.fieldId == field.id && (it.componentId == null || it.componentId == node.id) } == true
+        Card(Modifier.fillMaxWidth().testTag("entry:${node.id}:${entry.id}").searchTarget(controller, highlighted),
+            colors = CardDefaults.cardColors(containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(8.dp)) {
             if (node.type == ComponentType.DATA_TABLE) Row(Modifier.fillMaxWidth()) {
                 Text(entry.title, Modifier.weight(1f))
@@ -212,7 +212,7 @@ import kotlin.io.encoding.Base64
                 TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.ENTRY, field.id, entry.id), true) }) { Text("Закрепить") }
             }
         }
-    } }
+    } } }
     TextButton(onClick = { editing = null; open = true }, enabled = editable) { Text("+ Добавить") }
     if (open) EntryDialog(field, editing, preset.catalog.filter { it.fieldId == field.id }, controller.newId, enabled = editable,
         onDismiss = { open = false }, onSave = { updated ->
@@ -228,11 +228,9 @@ import kotlin.io.encoding.Base64
 
 @Composable internal fun ActionButtons(controller: LibraryController, enabled: Boolean = true) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { controller.currentPreset()?.actions?.filter { it.trigger == null }?.forEach { action ->
-        val bring = remember(action.id) { BringIntoViewRequester() }
         val selected = controller.jump?.fieldId == "__action:${action.id}"
-        LaunchedEffect(selected) { if (selected) bring.bringIntoView() }
         OutlinedButton(onClick = { controller.runAction(action) }, enabled = enabled && !controller.busy,
-            modifier = Modifier.bringIntoViewRequester(bring).testTag("action:${action.id}"),
+            modifier = Modifier.testTag("action:${action.id}").searchTarget(controller, selected),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)) { Text(action.label) }
         TextButton(onClick = { controller.toggleReference(UiReference(ReferenceKind.ACTION, action.id)) }, enabled = enabled) { Text("☆") }
     } }
