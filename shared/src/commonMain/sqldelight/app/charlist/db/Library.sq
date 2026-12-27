@@ -1,0 +1,91 @@
+CREATE TABLE preset (
+    id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    definition TEXT NOT NULL,
+    PRIMARY KEY (id, version)
+);
+
+CREATE TABLE character_sheet (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    preset_id TEXT NOT NULL,
+    preset_version INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    FOREIGN KEY (preset_id, preset_version) REFERENCES preset(id, version)
+);
+
+CREATE TABLE field_value (
+    character_id TEXT NOT NULL REFERENCES character_sheet(id) ON DELETE CASCADE,
+    field_id TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    PRIMARY KEY (character_id, field_id)
+);
+
+CREATE TABLE search_document (
+    id TEXT NOT NULL PRIMARY KEY,
+    character_id TEXT,
+    preset_id TEXT NOT NULL,
+    preset_version INTEGER NOT NULL,
+    section_id TEXT NOT NULL,
+    document TEXT NOT NULL,
+    normalized_text TEXT NOT NULL
+);
+CREATE INDEX search_owner ON search_document(character_id);
+CREATE INDEX search_preset ON search_document(preset_id, preset_version);
+
+CREATE TABLE preference (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE preset_draft (
+    id TEXT NOT NULL PRIMARY KEY,
+    definition TEXT NOT NULL
+);
+
+allPresets:
+SELECT * FROM preset ORDER BY id, version;
+getPreset:
+SELECT * FROM preset WHERE id = ? AND version = ?;
+insertPreset:
+INSERT INTO preset(id, version, definition) VALUES (?, ?, ?);
+
+allCharacters:
+SELECT * FROM character_sheet ORDER BY name COLLATE NOCASE, id;
+getCharacter:
+SELECT * FROM character_sheet WHERE id = ?;
+putCharacter:
+INSERT OR REPLACE INTO character_sheet(id, name, preset_id, preset_version, state) VALUES (?, ?, ?, ?, ?);
+deleteCharacter:
+DELETE FROM character_sheet WHERE id = ?;
+clearValues:
+DELETE FROM field_value WHERE character_id = ?;
+putValue:
+INSERT INTO field_value(character_id, field_id, value_json) VALUES (?, ?, ?);
+
+putDocument:
+INSERT INTO search_document(id, character_id, preset_id, preset_version, section_id, document, normalized_text) VALUES (?, ?, ?, ?, ?, ?, ?);
+clearCharacterDocuments:
+DELETE FROM search_document WHERE character_id = ?;
+clearPresetDocuments:
+DELETE FROM search_document WHERE character_id IS NULL AND preset_id = ? AND preset_version = ?;
+clearDocuments:
+DELETE FROM search_document;
+searchCandidates:
+SELECT document FROM search_document
+WHERE normalized_text LIKE :pattern ESCAPE '\'
+AND (:owner IS NULL OR character_id = :owner OR character_id IS NULL);
+
+getPreference:
+SELECT value FROM preference WHERE key = ?;
+putPreference:
+INSERT OR REPLACE INTO preference(key, value) VALUES (?, ?);
+allPreferences:
+SELECT * FROM preference;
+
+allDrafts:
+SELECT * FROM preset_draft ORDER BY id;
+putDraft:
+INSERT OR REPLACE INTO preset_draft(id, definition) VALUES (?, ?);
+deleteDraft:
+DELETE FROM preset_draft WHERE id = ?;

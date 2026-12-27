@@ -1,0 +1,40 @@
+{
+  "id": "expedition",
+  "version": 1,
+  "name": "Экспедиция — демонстрация движка",
+  "sections": [
+    {
+      "id": "stats", "title": "Характеристики",
+      "fields": [
+        {"id":"strength","label":"Сила","type":"INTEGER","widget":"DOTS","min":0,"max":10},
+        {"id":"spirit","label":"Дух","type":"INTEGER","widget":"DOTS","min":0,"max":10,"defaultValue":{"number":3}},
+        {"id":"energy_max","label":"Запас энергии","type":"INTEGER","widget":"NUMBER","formula":"spirit * 2","defaultValue":{"number":6}},
+        {"id":"energy","label":"Текущая энергия","type":"INTEGER","widget":"RESOURCE","min":0,"max":20,"defaultValue":{"number":6}},
+        {"id":"carry","label":"Переносимый вес","type":"DECIMAL","widget":"NUMBER","formula":"sum(items.weight)"}
+      ]
+    },
+    {
+      "id":"inventory", "title":"Снаряжение",
+      "fields":[{"id":"items","label":"Предметы","type":"LIST","widget":"LIST","children":[
+        {"id":"weight","label":"Вес","type":"DECIMAL","widget":"NUMBER","min":0}
+      ]}]
+    }
+  ],
+  "actions": [
+    {
+      "id":"effort", "label":"Усилие", "condition":"energy > 0",
+      "dice":{"pool":"max(1, strength + spirit)","sides":10,"difficulty":6},
+      "changes":[{"fieldId":"energy","expression":"-1"}]
+    },
+    {
+      "id":"inspiration", "label":"Вдохновение",
+      "effects":[{"id":"inspired","label":"Вдохновение","group":"inspired","stacking":"REPLACE","remainingTurns":2,
+        "modifiers":[{"fieldId":"strength","amount":1}]}]
+    },
+    {
+      "id":"rest", "label":"Отдых (Lua)",
+      "lua":"return {changes={{field='energy', amount=math.min(values.energy_max, values.energy + 1), add=false}}, log='Энергия восстановлена'}"
+    }
+  ],
+  "creationBudgets":[{"label":"Начальные характеристики","fields":["strength","spirit"],"total":6}]
+}

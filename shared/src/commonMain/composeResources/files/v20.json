@@ -1,0 +1,749 @@
+{
+  "id": "vampire-v20",
+  "version": 1,
+  "name": "Vampire: The Masquerade V20",
+  "formatVersion": 1,
+  "sections": [
+    {
+      "id": "identity",
+      "title": "Персонаж",
+      "fields": [
+        {
+          "id": "player",
+          "label": "Игрок",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "chronicle",
+          "label": "Хроника",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "clan",
+          "label": "Клан",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "generation",
+          "label": "Поколение",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 20
+        },
+        {
+          "id": "nature",
+          "label": "Натура",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "demeanor",
+          "label": "Маска",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "concept",
+          "label": "Концепция",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "sire",
+          "label": "Сир",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "biography",
+          "label": "Биография",
+          "type": "TEXT",
+          "widget": "MULTILINE"
+        }
+      ]
+    },
+    {
+      "id": "attributes",
+      "title": "Атрибуты",
+      "fields": [
+        {
+          "id": "strength",
+          "label": "Сила",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "dexterity",
+          "label": "Ловкость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "stamina",
+          "label": "Выносливость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "charisma",
+          "label": "Харизма",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "manipulation",
+          "label": "Манипулирование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "appearance",
+          "label": "Внешность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "perception",
+          "label": "Восприятие",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "intelligence",
+          "label": "Интеллект",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "wits",
+          "label": "Сообразительность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "talents",
+      "title": "Способности · Таланты",
+      "fields": [
+        {
+          "id": "alertness",
+          "label": "Бдительность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "athletics",
+          "label": "Атлетика",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "awareness",
+          "label": "Осведомлённость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "brawl",
+          "label": "Драка",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "empathy",
+          "label": "Эмпатия",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "expression",
+          "label": "Экспрессия",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "intimidation",
+          "label": "Запугивание",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "leadership",
+          "label": "Лидерство",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "streetwise",
+          "label": "Знание улиц",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "subterfuge",
+          "label": "Хитрость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "title": "Способности · Навыки",
+      "fields": [
+        {
+          "id": "animal_ken",
+          "label": "Знание животных",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "crafts",
+          "label": "Ремесло",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "drive",
+          "label": "Вождение",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "etiquette",
+          "label": "Этикет",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "firearms",
+          "label": "Стрельба",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "larceny",
+          "label": "Кража",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "melee",
+          "label": "Фехтование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "performance",
+          "label": "Исполнение",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "stealth",
+          "label": "Скрытность",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "survival",
+          "label": "Выживание",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "knowledges",
+      "title": "Способности · Познания",
+      "fields": [
+        {
+          "id": "academics",
+          "label": "Академические знания",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "computer",
+          "label": "Компьютер",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "finance",
+          "label": "Финансы",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "investigation",
+          "label": "Расследование",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "law",
+          "label": "Закон",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "medicine",
+          "label": "Медицина",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "occult",
+          "label": "Оккультизм",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "politics",
+          "label": "Политика",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "science",
+          "label": "Наука",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "technology",
+          "label": "Технология",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "disciplines",
+      "title": "Дисциплины",
+      "fields": [
+        {
+          "id": "disciplines",
+          "label": "Изученные дисциплины",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "paths",
+          "label": "Пути",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "rituals",
+          "label": "Ритуалы",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advantages",
+      "title": "Преимущества",
+      "fields": [
+        {
+          "id": "backgrounds",
+          "label": "Дополнения",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "merits",
+          "label": "Достоинства",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "flaws",
+          "label": "Недостатки",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "rating",
+              "label": "Уровень",
+              "type": "INTEGER",
+              "widget": "DOTS",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        },
+        {
+          "id": "conscience",
+          "label": "Совесть / Убеждённость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "self_control",
+          "label": "Самоконтроль / Инстинкт",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "courage",
+          "label": "Смелость",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Состояние и ресурсы",
+      "fields": [
+        {
+          "id": "path_name",
+          "label": "Человечность / Путь",
+          "type": "TEXT",
+          "widget": "TEXT"
+        },
+        {
+          "id": "humanity",
+          "label": "Значение человечности / пути",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "willpower_max",
+          "label": "Постоянная сила воли",
+          "type": "INTEGER",
+          "widget": "DOTS",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "willpower",
+          "label": "Текущая сила воли",
+          "type": "INTEGER",
+          "widget": "RESOURCE",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "id": "blood_max",
+          "label": "Максимальный запас крови",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "blood",
+          "label": "Текущий запас крови",
+          "type": "INTEGER",
+          "widget": "RESOURCE",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "health",
+          "label": "Здоровье: уровни и повреждения",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "damage",
+              "label": "Повреждение",
+              "type": "CHOICE",
+              "widget": "STATES",
+              "options": [
+                "Нет",
+                "Ударное",
+                "Летальное",
+                "Аггравированное"
+              ]
+            }
+          ],
+          "defaultValue": {
+            "entries": [
+              {
+                "id": "health_0",
+                "title": "Здоров",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_1",
+                "title": "Задет",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_2",
+                "title": "Легко ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_3",
+                "title": "Ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_4",
+                "title": "Тяжело ранен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_5",
+                "title": "Искалечен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              },
+              {
+                "id": "health_6",
+                "title": "Обездвижен",
+                "values": {
+                  "damage": {
+                    "text": "Нет"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "experience",
+          "label": "Доступный опыт",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 1000000
+        },
+        {
+          "id": "experience_total",
+          "label": "Полученный опыт",
+          "type": "INTEGER",
+          "widget": "NUMBER",
+          "min": 0,
+          "max": 1000000
+        }
+      ]
+    },
+    {
+      "id": "possessions",
+      "title": "Имущество",
+      "fields": [
+        {
+          "id": "equipment",
+          "label": "Снаряжение",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        },
+        {
+          "id": "weapons",
+          "label": "Оружие",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        },
+        {
+          "id": "contacts",
+          "label": "Связи и персонажи",
+          "type": "LIST",
+          "widget": "LIST",
+          "children": [
+            {
+              "id": "detail",
+              "label": "Сведения",
+              "type": "TEXT",
+              "widget": "MULTILINE"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "catalog": [
+    {
+      "id": "thaumaturgy",
+      "fieldId": "disciplines",
+      "title": "Тауматургия",
+      "aliases": [
+        "Thaumaturgy"
+      ]
+    }
+  ]
+}

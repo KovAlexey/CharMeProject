@@ -1,0 +1,4 @@
+CREATE TABLE preset_draft (
+    id TEXT NOT NULL PRIMARY KEY,
+    definition TEXT NOT NULL
+);

@@ -1,0 +1,68 @@
+package app.charlist.android
+
+import android.app.Service
+import android.content.*
+import android.os.*
+import app.charlist.model.*
+import app.charlist.platform.BoundedLuaRuntime
+import kotlinx.serialization.encodeToString
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** No permissions or shared application memory: each script uses a disposable isolated process. */
+class LuaService : Service() {
+    override fun onBind(intent: Intent?): IBinder = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code == 2) { Process.killProcess(Process.myPid()); return true }
+            if (code != 1) return super.onTransact(code, data, reply, flags)
+            val response = try {
+                val json = requireNotNull(data.readString())
+                require(json.length <= 256 * 1024)
+                val request = AppJson.decodeFromString<LuaRequest>(json)
+                LuaResponse(result = BoundedLuaRuntime().execute(request.source, request.values))
+            } catch (e: Throwable) { LuaResponse(error = (e.message ?: "Ошибка Lua").take(1000)) }
+            reply?.writeString(AppJson.encodeToString(response))
+            return true
+        }
+    }
+}
+
+class AndroidLuaRuntime(private val context: Context) : ScriptRuntime {
+    override fun execute(source: String, values: Map<String, Double>): ScriptResult {
+        require(Looper.myLooper() != Looper.getMainLooper()) { "Lua нельзя запускать в UI-потоке" }
+        val connected = CountDownLatch(1)
+        var binder: IBinder? = null
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) { binder = service; connected.countDown() }
+            override fun onServiceDisconnected(name: ComponentName?) { connected.countDown() }
+            override fun onNullBinding(name: ComponentName?) { connected.countDown() }
+        }
+        val intent = Intent(context, LuaService::class.java)
+        check(context.bindService(intent, connection, Context.BIND_AUTO_CREATE)) { "Не удалось запустить изолированный Lua" }
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            check(connected.await(4, TimeUnit.SECONDS)) { "Lua: превышено время запуска" }
+            val remote = requireNotNull(binder) { "Lua-процесс недоступен" }
+            val result = executor.submit<ScriptResult> {
+                val data = Parcel.obtain(); val reply = Parcel.obtain()
+                try {
+                    data.writeString(AppJson.encodeToString(LuaRequest(source, values)))
+                    check(remote.transact(1, data, reply, 0)) { "Ошибка Lua-процесса" }
+                    val response = AppJson.decodeFromString<LuaResponse>(requireNotNull(reply.readString()))
+                    require(response.error == null) { response.error.orEmpty() }
+                    requireNotNull(response.result)
+                } finally { data.recycle(); reply.recycle() }
+            }
+            return result.get(4, TimeUnit.SECONDS)
+        } finally {
+            runCatching {
+                val parcel = Parcel.obtain()
+                try { binder?.transact(2, parcel, null, IBinder.FLAG_ONEWAY) } finally { parcel.recycle() }
+            }
+            context.unbindService(connection)
+            context.stopService(intent)
+            executor.shutdownNow()
+        }
+    }
+}
