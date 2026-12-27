@@ -1,14 +1,14 @@
-.gradle
+### Gradle and Android ###
+.gradle/
 build/
+*.jar
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
 
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
+.run/
 *.iws
 *.iml
 *.ipr
@@ -17,12 +17,43 @@ out/
 !**/src/test/**/out/
 
 ### Kotlin ###
-.kotlin
+.kotlin/
 .codex/
 local.properties
 .android-sdk/
+.cxx/
+.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.aar
+*.apks
+*.jks
+*.keystore
+keystore.properties
+key.properties
+
+### Local data and diagnostics ###
+.env
+.env.*
+!.env.example
+*.log
+*.hprof
+*.tmp
+*.bak
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+!shared/src/desktopTest/resources/schema/*.db
 *.charlist
 !examples/*.charlist
+
+### Python tools ###
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
 
 ### Eclipse ###
 .apt_generated
@@ -46,5 +77,9 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### OS and editor files ###
 .DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
